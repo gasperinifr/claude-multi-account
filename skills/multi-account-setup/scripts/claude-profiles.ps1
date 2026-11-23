@@ -50,8 +50,8 @@ function _CmaResolve([string]$want) {
 function _CmaDir([string]$name) {
     $d = (_CmaGet $name).Dir
     if ($d -eq 'default') { return 'default' }
-    if ($d -like '~/*' -or $d -like '~\*') { return (Join-Path $HOME $d.Substring(2)) }
-    return $d
+    if ($d -like '~/*' -or $d -like '~\*') { $d = Join-Path $HOME $d.Substring(2) }
+    return [IO.Path]::GetFullPath($d).TrimEnd('\', '/')
 }
 
 function _CmaEmail([string]$name) {
@@ -124,8 +124,25 @@ function ccp {
     Write-Host "  profile pinned in this terminal: $p -> $(_CmaEmail $p)"
 }
 
+# PowerShell removes a bare `--` from a function's arguments; put it back where it was typed.
+function _CmaRestoreDoubleDash($inv, [object[]]$argv) {
+    if ($argv -contains '--' -or -not $inv.Line -or $inv.Line -notmatch '(^|\s)--(\s|$)') { return $argv }
+    try {
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($inv.Line, [ref]$null, [ref]$null)
+        $cmd = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true) |
+            Where-Object { $_.Extent.StartColumnNumber -eq $inv.OffsetInLine } | Select-Object -First 1
+        if (-not $cmd) { return $argv }
+        $elems = @($cmd.CommandElements | Select-Object -Skip 1)
+        $dd = @(for ($k = 0; $k -lt $elems.Count; $k++) { if ($elems[$k].Extent.Text -eq '--') { $k } })
+        # only when every typed word maps to one argument (no splatting, no arrays)
+        if ($dd.Count -ne 1 -or $elems.Count -ne $argv.Count + 1) { return $argv }
+        $at = $dd[0]
+        return @($argv | Select-Object -First $at) + @('--') + @($argv | Select-Object -Skip $at)
+    } catch { return $argv }
+}
+
 function claude {
-    $rest = @($args)
+    $rest = @(_CmaRestoreDoubleDash $MyInvocation @($args))
     $p = $null
     if ($rest.Count -gt 0 -and "$($rest[0])" -notlike '-*') {
         $p = _CmaResolve "$($rest[0])"
@@ -137,7 +154,15 @@ function claude {
     # Called by another program (no console input) without a profile: stay out of the way.
     if (-not $p -and [Console]::IsInputRedirected) { & $real.Source @rest; return }
     if (-not $p) { $p = _CmaSelect; if (-not $p) { return } }
-    $rest = @($rest | ForEach-Object { if ($_ -ceq '-s') { '--dangerously-skip-permissions' } else { $_ } })
+    # -s = --dangerously-skip-permissions, only among the session's own options:
+    # not after a subcommand (`mcp add -s user`) and not after `--`.
+    if ($rest.Count -gt 0 -and "$($rest[0])" -like '-*') {
+        $seenDd = $false
+        $rest = @($rest | ForEach-Object {
+            if ($_ -ceq '--') { $seenDd = $true }
+            if (-not $seenDd -and $_ -ceq '-s') { '--dangerously-skip-permissions' } else { $_ }
+        })
+    }
 
     Write-Host "  [$p] $(_CmaEmail $p)" -ForegroundColor DarkGray
     $old = $env:CLAUDE_CONFIG_DIR

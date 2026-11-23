@@ -27,10 +27,40 @@ $Utf8 = New-Object System.Text.UTF8Encoding($false)
 function Out-Json($obj) { $obj | ConvertTo-Json -Depth 5 -Compress }
 function Fail([string]$msg) { Write-Output (Out-Json ([ordered]@{ ok = $false; error = $msg })); exit 1 }
 function Fields([string]$line) { @($line -split '\|', 4) + @('', '', '', '') | Select-Object -First 4 }
+function Norm([string]$p) { [IO.Path]::GetFullPath($p).TrimEnd('\', '/') }
 function Expand([string]$d) {
-    if ($d -eq 'default') { return (Join-Path $HOME '.claude') }
-    if ($d -like '~/*' -or $d -like '~\*') { return (Join-Path $HOME $d.Substring(2)) }
-    return $d
+    if ($d -eq 'default') { return (Norm (Join-Path $HOME '.claude')) }
+    if ($d -like '~/*' -or $d -like '~\*') { return (Norm (Join-Path $HOME $d.Substring(2))) }
+    return (Norm $d)
+}
+
+# Text files keep their encoding (Windows PowerShell 5.1 reads BOM-less files as ANSI).
+function Read-Text([string]$path) {
+    $bytes = [IO.File]::ReadAllBytes($path)
+    if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { $enc = New-Object System.Text.UTF8Encoding($true) }
+    elseif ($bytes.Length -ge 2 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE) { $enc = New-Object System.Text.UnicodeEncoding($false, $true) }
+    elseif ($bytes.Length -ge 2 -and $bytes[0] -eq 0xFE -and $bytes[1] -eq 0xFF) { $enc = New-Object System.Text.UnicodeEncoding($true, $true) }
+    elseif ($PSVersionTable.PSEdition -eq 'Desktop') { $enc = [System.Text.Encoding]::Default }
+    else { $enc = New-Object System.Text.UTF8Encoding($false) }
+    $text = $enc.GetString($bytes)
+    if ($text.Length -gt 0 -and $text[0] -eq [char]0xFEFF) { $text = $text.Substring(1) }
+    return @{ Text = $text; Encoding = $enc }
+}
+function Block-Broken([string]$text) {
+    ([regex]::Matches($text, '(?m)^# BEGIN claude-multi-account').Count) -ne ([regex]::Matches($text, '(?m)^# END claude-multi-account').Count)
+}
+
+# User PATH read and written raw, so %VAR% entries stay %VAR%.
+function Get-UserPathRaw {
+    $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')
+    try { return [string]$k.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) } finally { $k.Close() }
+}
+function Set-UserPathRaw([string]$value) {
+    $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+    try { $k.SetValue('Path', $value, [Microsoft.Win32.RegistryValueKind]::ExpandString) } finally { $k.Close() }
+    # any SetEnvironmentVariable at User scope broadcasts WM_SETTINGCHANGE, so new windows see the PATH
+    [Environment]::SetEnvironmentVariable('CMA_PATH_REFRESH', '1', 'User')
+    [Environment]::SetEnvironmentVariable('CMA_PATH_REFRESH', $null, 'User')
 }
 function Normalize([string]$line) {
     $f = Fields $line
@@ -49,7 +79,7 @@ if (-not $Profiles -and -not $ops.Count) { Fail 'nothing to do: pass -Profiles o
 
 # ---- build the new list of conf lines ----------------------------------------
 $lines = New-Object System.Collections.Generic.List[string]
-$renFrom = $null; $renTo = $null
+$renFrom = $null; $renTo = $null; $moveFolder = $false
 if ($Profiles) {
     foreach ($l in ($Profiles -split ';')) { if ($l.Trim()) { $lines.Add((Normalize $l.Trim())) } }
 } else {
@@ -67,7 +97,7 @@ if ($Profiles) {
             $f = Fields $lines[$k]
             if ($f[0] -ceq $renFrom) {
                 $found = $true
-                if ($f[1] -eq "~/claude-profiles/$renFrom") { $f[1] = "~/claude-profiles/$renTo" }
+                if ((Expand $f[1]) -eq (Norm (Join-Path $Root $renFrom))) { $f[1] = "~/claude-profiles/$renTo"; $moveFolder = $true }
                 $f[0] = $renTo; $lines[$k] = $f -join '|'
             }
         }
@@ -105,7 +135,19 @@ function DirOf([string]$name) { foreach ($l in $lines) { $f = Fields $l; if ($f[
 if ($SeedFrom -and -not (DirOf $SeedFrom)) { Fail "-SeedFrom: no profile '$SeedFrom'" }
 if ($SharedMemory -and -not (DirOf $SharedMemory)) { Fail "-SharedMemory: no profile '$SharedMemory'" }
 if ($Manual -and -not (Test-Path $Manual)) { Fail "-Manual: file not found: $Manual" }
-if ($renTo -and (Test-Path (Join-Path $Root $renTo))) { Fail "folder $(Join-Path $Root $renTo) already exists" }
+if ($moveFolder -and (Test-Path (Join-Path $Root $renTo))) { Fail "folder $(Join-Path $Root $renTo) already exists" }
+
+if ($onWindows) {
+    $docs = [Environment]::GetFolderPath('MyDocuments')
+    $psProfiles = @((Join-Path $docs 'PowerShell\profile.ps1'), (Join-Path $docs 'WindowsPowerShell\profile.ps1'))
+} else { $psProfiles = @((Join-Path $HOME '.config/powershell/profile.ps1')) }
+if (-not $ops.Count) {
+    foreach ($pf in $psProfiles) {
+        if ((Test-Path $pf) -and (Block-Broken (Read-Text $pf).Text)) {
+            Fail "$pf has a '# BEGIN claude-multi-account' line without its matching '# END' (or the reverse); fix it by hand first"
+        }
+    }
+}
 
 if ($DryRun) { Write-Output (Out-Json ([ordered]@{ ok = $true; dry_run = $true; profiles = @($lines) })); exit 0 }
 
@@ -121,11 +163,28 @@ try {
     }
     if ($onWindows) { Get-ChildItem $Bin -File | Unblock-File -ErrorAction SilentlyContinue }
 
-    if ($renFrom -and (Test-Path (Join-Path $Root $renFrom))) {
-        Rename-Item (Join-Path $Root $renFrom) $renTo
-        $last = Join-Path $Root '.last-profile'
-        if ((Test-Path $last) -and ((Get-Content $last -TotalCount 1) -ceq $renFrom)) { Set-Content $last $renTo }
+    if ($moveFolder -and (Test-Path (Join-Path $Root $renFrom))) {
+        $oldDir = Norm (Join-Path $Root $renFrom); $newDir = Norm (Join-Path $Root $renTo)
+        Rename-Item $oldDir $renTo
+        # shared-memory links pointing into the old folder follow it
+        foreach ($l in $lines) {
+            $pj = Join-Path (Expand (Fields $l)[1]) 'projects'
+            if (-not (Test-Path $pj)) { continue }
+            foreach ($proj in Get-ChildItem $pj -Directory -Force) {
+                $m = Get-Item (Join-Path $proj.FullName 'memory') -Force -ErrorAction SilentlyContinue
+                if (-not $m -or -not $m.LinkType) { continue }
+                $t = @($m.Target)[0]
+                if ($t -and (Norm $t).StartsWith($oldDir + [IO.Path]::DirectorySeparatorChar)) {
+                    $nt = $newDir + (Norm $t).Substring($oldDir.Length)
+                    $m.Delete()
+                    if ($onWindows) { New-Item -ItemType Junction -Path $m.FullName -Target $nt | Out-Null }
+                    else { New-Item -ItemType SymbolicLink -Path $m.FullName -Target $nt | Out-Null }
+                }
+            }
+        }
     }
+    $last = Join-Path $Root '.last-profile'
+    if ($renFrom -and (Test-Path $last) -and ((Get-Content $last -TotalCount 1) -ceq $renFrom)) { Set-Content $last $renTo }
 
     $text = "# claude-multi-account profiles: name|config_dir|browser|browser_profile_dir`n" +
         "# config_dir `"default`" = the original ~/.claude. Order = number in the picker.`n" +
@@ -190,10 +249,6 @@ try {
     }
 
     if (-not $ops.Count) {
-        if ($onWindows) {
-            $docs = [Environment]::GetFolderPath('MyDocuments')
-            $psProfiles = @((Join-Path $docs 'PowerShell\profile.ps1'), (Join-Path $docs 'WindowsPowerShell\profile.ps1'))
-        } else { $psProfiles = @((Join-Path $HOME '.config/powershell/profile.ps1')) }
         $block = "# BEGIN claude-multi-account`n" +
             "`$cmaRuntime = Join-Path `$HOME 'claude-profiles/_bin/claude-profiles.ps1'`n" +
             "if (Test-Path `$cmaRuntime) { . `$cmaRuntime }`n" +
@@ -201,24 +256,26 @@ try {
         foreach ($pf in $psProfiles) {
             New-Item -ItemType Directory -Force -Path (Split-Path $pf -Parent) | Out-Null
             $old = ''
+            # new files: UTF-8 with BOM on Windows, so both PowerShell 5.1 and 7 read them right
+            $enc = if ($onWindows) { New-Object System.Text.UTF8Encoding($true) } else { $Utf8 }
             if (Test-Path $pf) {
                 $bk = "$pf.bak-claude-multi-account-" + (Get-Date -Format 'yyyyMMddHHmmss')
                 $k = 2; $base = $bk; while (Test-Path $bk) { $bk = "$base-$k"; $k++ }
                 Copy-Item $pf $bk; $backups += $bk
-                $old = [IO.File]::ReadAllText($pf)
+                $r = Read-Text $pf
+                $old = $r.Text; $enc = $r.Encoding
                 $old = [regex]::Replace($old, '(?ms)^# BEGIN claude-multi-account\r?\n.*?^# END claude-multi-account\r?\n?', '')
                 if ($old -and -not $old.EndsWith("`n")) { $old += "`n" }
             }
-            [IO.File]::WriteAllText($pf, $old + $block, $Utf8)
+            [IO.File]::WriteAllText($pf, $old + $block, $enc)
             $rcDone += $pf
         }
     }
 
     if ($AddToPath -and $onWindows) {
-        $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-        $entries = @($userPath -split ';' | Where-Object { $_ })
-        if (-not ($entries | Where-Object { $_.TrimEnd('\') -ieq $Bin.TrimEnd('\') })) {
-            [Environment]::SetEnvironmentVariable('Path', (@($Bin) + $entries) -join ';', 'User')
+        $entries = @((Get-UserPathRaw) -split ';' | Where-Object { $_ })
+        if (-not ($entries | Where-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') -ieq $Bin.TrimEnd('\') })) {
+            Set-UserPathRaw ((@($Bin) + $entries) -join ';')
             $pathUpdated = $true
         }
         # claude.cmd only wins in cmd when the real claude also lives in the user PATH

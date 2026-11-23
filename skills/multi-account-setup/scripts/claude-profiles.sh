@@ -141,8 +141,20 @@ ccp() {
     echo "  profile pinned in this terminal: $p -> $(_cma_email "$p")"
 }
 
-claude() {
-    local p="" a
+_cma_real_claude() { # the real binary: first `claude` on PATH, else the old local install
+    local d
+    printf '%s\n' "$PATH" | tr ':' '\n' | while IFS= read -r d; do
+        [ -n "$d" ] && [ -x "$d/claude" ] && [ ! -d "$d/claude" ] && { echo "$d/claude"; return 0; }
+    done | head -1 | grep . && return 0
+    [ -x "$HOME/.claude/local/claude" ] && { echo "$HOME/.claude/local/claude"; return 0; }
+    return 1
+}
+
+# An `alias claude=...` (old local installer) would shadow the function; drop it.
+unalias claude 2> /dev/null
+
+function claude {
+    local p="" a real rewrite=0 seen_dd=0
     local -a args
     args=()
     if [ $# -gt 0 ]; then
@@ -157,13 +169,21 @@ claude() {
     if [ -z "$p" ]; then
         p=$(_cma_select) || return 1
     fi
+    if ! real=$(_cma_real_claude); then
+        echo "Claude Code (claude) not found on PATH." >&2
+        return 1
+    fi
+    # -s = --dangerously-skip-permissions, only among the session's own options:
+    # not after a subcommand (`mcp add -s user`) and not after `--`.
+    case "${1:-}" in -*) rewrite=1 ;; esac
     for a in "$@"; do
-        [ "$a" = "-s" ] && a="--dangerously-skip-permissions"
+        [ "$a" = "--" ] && seen_dd=1
+        [ $rewrite -eq 1 ] && [ $seen_dd -eq 0 ] && [ "$a" = "-s" ] && a="--dangerously-skip-permissions"
         args+=("$a")
     done
     echo "  [$p] $(_cma_email "$p")" >&2
     # subshell: the account choice never leaks into the calling terminal
-    ( _cma_activate "$p"; command claude "${args[@]}" )
+    ( _cma_activate "$p"; "$real" "${args[@]}" )
 }
 
 _cma_first_cmd() {

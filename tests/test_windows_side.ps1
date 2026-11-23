@@ -83,6 +83,9 @@ Check 'ccl not logged in' '(not logged in)' $out
 $out = Invoke-In $h 'ccb trabalho; Start-Sleep -Milliseconds 800; Get-Content "$HOME/browser-args"'
 Check 'ccb keeps profile dir with space intact' '--profile-directory=Profile 1' $out
 Check 'ccb opens claude.ai' 'https://claude.ai/' $out
+Check '-- survives the PowerShell function' 'ARGS=mcp add x -- npx -y pkg' (Invoke-In $h 'claude trabalho mcp add x -- npx -y pkg')
+Check '-s after a subcommand is left alone' 'ARGS=mcp add -s user x' (Invoke-In $h 'claude trabalho mcp add -s user x')
+Check '-s after -- is left alone' 'ARGS=-p x -- -s' (Invoke-In $h 'claude trabalho -p x -- -s')
 Check 'ccb without browser fails' 'no browser profile linked' (Invoke-In $h 'ccb semnav')
 
 # ---------------------------------------------------------------- detect
@@ -127,6 +130,43 @@ Check 'add ok' '"ok":true' (Invoke-Script $i 'install.ps1' @('-Add', 'extra|new|
 Check 'add line' 'extra|~/claude-profiles/extra||' (Get-Content "$i/claude-profiles/profiles.conf" -Raw)
 Check 'remove ok' '"ok":true' (Invoke-Script $i 'install.ps1' @('-Remove', 'extra'))
 CheckNot 'remove drops line' 'extra|' (Get-Content "$i/claude-profiles/profiles.conf" -Raw)
+
+# rename a profile registered with an absolute path
+Invoke-Script $i 'install.ps1' @('-Add', "abs|$i/claude-profiles/abs||") | Out-Null
+'marker' | Set-Content "$i/claude-profiles/abs/marker"
+$out = Invoke-Script $i 'install.ps1' @('-Rename', 'abs=novo')
+Check 'rename abs ok' '"ok":true' $out
+Check 'rename abs updates line' 'novo|~/claude-profiles/novo||' (Get-Content "$i/claude-profiles/profiles.conf" -Raw)
+Check 'rename abs keeps data' 'marker' (Get-Content "$i/claude-profiles/novo/marker" -Raw)
+Check 'rename abs no recreated folder' 'absent' $(if (Test-Path "$i/claude-profiles/abs") { 'present' } else { 'absent' })
+Invoke-Script $i 'install.ps1' @('-Remove', 'novo') | Out-Null
+
+# rename the shared-memory source: links follow it
+$key = $i -replace '[^A-Za-z0-9]', '-'
+Invoke-Script $i 'install.ps1' @('-Add', 'fonte|new||') | Out-Null
+Invoke-Script $i 'install.ps1' @('-Add', 'leitor|new||', '-SharedMemory', 'fonte') | Out-Null
+Invoke-Script $i 'install.ps1' @('-Rename', 'fonte=origem') | Out-Null
+Check 'relinked after source rename' "$i/claude-profiles/origem/projects/$key/memory" ((Get-Item "$i/claude-profiles/leitor/projects/$key/memory" -Force).Target)
+Invoke-Script $i 'install.ps1' @('-Remove', 'leitor') | Out-Null
+Invoke-Script $i 'install.ps1' @('-Remove', 'origem') | Out-Null
+
+# a UTF-16 profile with non-ASCII text keeps its encoding
+$u = New-FakeHome
+Remove-Item "$u/claude-profiles" -Recurse
+New-Item -ItemType Directory -Force "$u/.config/powershell" | Out-Null
+[IO.File]::WriteAllText("$u/.config/powershell/profile.ps1", "# Jo$([char]0xE3)o`n", [Text.Encoding]::Unicode)
+Invoke-Script $u 'install.ps1' @('-Profiles', 'a|default||') | Out-Null
+$bytes = [IO.File]::ReadAllBytes("$u/.config/powershell/profile.ps1")
+Check 'utf-16 BOM kept' 'FF-FE' ([BitConverter]::ToString($bytes, 0, 2))
+Check 'utf-16 content kept' "Jo$([char]0xE3)o" ([IO.File]::ReadAllText("$u/.config/powershell/profile.ps1"))
+
+# BEGIN without END: refuse instead of eating the file on the next run
+$x = New-FakeHome
+Remove-Item "$x/claude-profiles" -Recurse
+New-Item -ItemType Directory -Force "$x/.config/powershell" | Out-Null
+"# BEGIN claude-multi-account`nold`nimportant_after`n" | Set-Content "$x/.config/powershell/profile.ps1" -NoNewline
+Check 'unterminated block refused' '"ok":false' (Invoke-Script $x 'install.ps1' @('-Profiles', 'a|default||'))
+Check 'unterminated block untouched' 'important_after' (Get-Content "$x/.config/powershell/profile.ps1" -Raw)
 
 # parity with install.sh: same inputs, byte-identical profiles.conf
 $b = New-FakeHome

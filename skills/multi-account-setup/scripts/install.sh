@@ -61,7 +61,7 @@ if [ -n "$op" ]; then
     [ -f "$CONF" ] || die "no existing install ($CONF missing); run a full install with --profile first"
     while IFS= read -r l; do lines+=("$l"); done < <(grep -v '^[[:space:]]*#' "$CONF" | grep '|')
 fi
-renamed_from=""; renamed_to=""
+renamed_from=""; renamed_to=""; move_folder=0
 case "$op" in
     "") for l in "${profile_args[@]}"; do lines+=("$(normalize "$l")"); done ;;
     add) lines+=("$(normalize "$op_arg")") ;;
@@ -76,7 +76,7 @@ case "$op" in
         for l in "${lines[@]}"; do
             if [ "$(field "$l" 1)" = "$renamed_from" ]; then
                 found=1; d=$(field "$l" 2)
-                [ "$d" = "~/claude-profiles/$renamed_from" ] && d="~/claude-profiles/$renamed_to"
+                if [ "$(expand "$d")" = "$ROOT/$renamed_from" ]; then d="~/claude-profiles/$renamed_to"; move_folder=1; fi
                 l="$renamed_to|$d|$(field "$l" 3)|$(field "$l" 4)"
             fi
             new+=("$l")
@@ -116,7 +116,35 @@ dir_of() { local l; for l in "${lines[@]}"; do [ "$(field "$l" 1)" = "$1" ] && {
 [ -z "$seed" ] || dir_of "$seed" > /dev/null || die "--seed-from: no profile '$seed'"
 [ -z "$shared" ] || dir_of "$shared" > /dev/null || die "--shared-memory: no profile '$shared'"
 [ -z "$manual" ] || [ -f "$manual" ] || die "--manual: file not found: $manual"
-if [ -n "$renamed_from" ] && [ -e "$ROOT/$renamed_to" ]; then die "folder $ROOT/$renamed_to already exists"; fi
+if [ $move_folder -eq 1 ] && [ -e "$ROOT/$renamed_to" ]; then die "folder $ROOT/$renamed_to already exists"; fi
+
+backup() { # <file> -> prints backup path; copies the content even when the file is a symlink
+    local b="$1.bak-claude-multi-account-$(date +%Y%m%d%H%M%S)" i=2 base
+    base="$b"
+    while [ -e "$b" ]; do b="$base-$i"; i=$((i + 1)); done
+    cp -L "$1" "$b" && echo "$b"
+}
+block_state() { # <file> -> none | ok | broken
+    local b e
+    b=$(grep -c '^# BEGIN claude-multi-account' "$1" 2>/dev/null); e=$(grep -c '^# END claude-multi-account' "$1" 2>/dev/null)
+    if [ "${b:-0}" -eq 0 ] && [ "${e:-0}" -eq 0 ]; then echo none
+    elif [ "$b" -eq "$e" ]; then echo ok
+    else echo broken; fi
+}
+strip_block() { awk '/^# BEGIN claude-multi-account/{skip=1; next} /^# END claude-multi-account/{skip=0; next} !skip' "$1"; }
+
+if [ -z "$op" ] && [ -z "$shells" ]; then
+    [ -f "$HOME/.bashrc" ] && shells="bash"
+    [ -f "$HOME/.zshrc" ] && shells="${shells:+$shells,}zsh"
+    [ -n "$shells" ] || shells=bash
+fi
+IFS=',' read -r -a shell_list <<< "$shells"
+rc_list=()
+for s in "${shell_list[@]}"; do
+    case "$s" in bash) rc="$HOME/.bashrc" ;; zsh) rc="$HOME/.zshrc" ;; "") continue ;; *) die "unsupported shell '$s'" ;; esac
+    [ "$(block_state "$rc")" = broken ] && die "$rc has a '# BEGIN claude-multi-account' line without its matching '# END' (or the reverse); fix it by hand first"
+    rc_list+=("$rc")
+done
 
 if [ $dry -eq 1 ]; then
     printf '{"ok":true,"dry_run":true,"profiles":%s}\n' "$(jarr "${lines[@]}")"
@@ -132,10 +160,18 @@ if [ "$SRC" != "$BIN" ]; then
     done
 fi
 
-if [ -n "$renamed_from" ] && [ -d "$ROOT/$renamed_from" ]; then
+if [ $move_folder -eq 1 ] && [ -d "$ROOT/$renamed_from" ]; then
     mv "$ROOT/$renamed_from" "$ROOT/$renamed_to" || die "could not rename folder"
-    [ "$(cat "$ROOT/.last-profile" 2>/dev/null)" = "$renamed_from" ] && echo "$renamed_to" > "$ROOT/.last-profile"
+    # shared-memory links pointing into the old folder follow it
+    for l in "${lines[@]}"; do
+        for link in "$(expand "$(field "$l" 2)")"/projects/*/memory; do
+            [ -L "$link" ] || continue
+            t=$(readlink "$link")
+            case "$t" in "$ROOT/$renamed_from/"*) ln -sfn "$ROOT/$renamed_to/${t#"$ROOT/$renamed_from/"}" "$link" ;; esac
+        done
+    done
 fi
+if [ -n "$renamed_from" ] && [ "$(cat "$ROOT/.last-profile" 2>/dev/null)" = "$renamed_from" ]; then echo "$renamed_to" > "$ROOT/.last-profile"; fi
 
 {
     echo "# claude-multi-account profiles: name|config_dir|browser|browser_profile_dir"
@@ -189,25 +225,11 @@ if [ -n "$shared" ]; then
     done
 fi
 
-backup() { # <file> -> prints backup path
-    local b="$1.bak-claude-multi-account-$(date +%Y%m%d%H%M%S)" i=2 base
-    base="$b"
-    while [ -e "$b" ]; do b="$base-$i"; i=$((i + 1)); done
-    cp -a "$1" "$b" && echo "$b"
-}
-strip_block() { awk '/^# BEGIN claude-multi-account/{skip=1; next} /^# END claude-multi-account/{skip=0; next} !skip' "$1"; }
-
-if [ -z "$op" ] && [ -z "$shells" ]; then
-    [ -f "$HOME/.bashrc" ] && shells="bash"
-    [ -f "$HOME/.zshrc" ] && shells="${shells:+$shells,}zsh"
-    [ -n "$shells" ] || shells=bash
-fi
-IFS=',' read -r -a shell_list <<< "$shells"
-for s in "${shell_list[@]}"; do
-    case "$s" in bash) rc="$HOME/.bashrc" ;; zsh) rc="$HOME/.zshrc" ;; "") continue ;; *) die "unsupported shell '$s'" ;; esac
+for rc in "${rc_list[@]}"; do
     if [ -f "$rc" ]; then
         b=$(backup "$rc") || die "could not back up $rc"
         backups+=("$b")
+        # write through: keeps a symlinked rc (dotfile managers) a symlink
         strip_block "$rc" > "$rc.tmp-cma" && cat "$rc.tmp-cma" > "$rc" && rm -f "$rc.tmp-cma"
     fi
     {

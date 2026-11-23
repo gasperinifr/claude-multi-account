@@ -14,9 +14,12 @@ IFS=',' read -r -a list <<< "$shells"
 for s in "${list[@]}"; do
     case "$s" in bash) rc="$HOME/.bashrc" ;; zsh) rc="$HOME/.zshrc" ;; *) continue ;; esac
     [ -f "$rc" ] && grep -q '^# BEGIN claude-multi-account' "$rc" || continue
+    if [ "$(grep -c '^# BEGIN claude-multi-account' "$rc")" -ne "$(grep -c '^# END claude-multi-account' "$rc")" ]; then
+        printf '{"ok":false,"error":%s}\n' "$(j "$rc has a BEGIN line without its matching END; fix it by hand first")"; exit 1
+    fi
     b="$rc.bak-claude-multi-account-$(date +%Y%m%d%H%M%S)"
     [ -e "$b" ] && b="$b-u"
-    cp -a "$rc" "$b" || { printf '{"ok":false,"error":%s}\n' "$(j "could not back up $rc")"; exit 1; }
+    cp -L "$rc" "$b" || { printf '{"ok":false,"error":%s}\n' "$(j "could not back up $rc")"; exit 1; }
     backups+=("$b")
     awk '/^# BEGIN claude-multi-account/{skip=1; next} /^# END claude-multi-account/{skip=0; next} !skip' "$rc" > "$rc.tmp-cma" \
         && cat "$rc.tmp-cma" > "$rc" && rm -f "$rc.tmp-cma"

@@ -74,6 +74,23 @@ out=$(inst --dry-run --add 'seco|new||')
 check "dry run ok" '"ok":true' "$out"
 check "dry run writes nothing" "absent" "$([ -d "$(R)/seco" ] || grep -q seco "$(R)/profiles.conf" || echo absent)"
 
+# rename a profile registered with an absolute path inside ~/claude-profiles
+out=$(inst --add "abs|$(R)/abs||")
+echo marker > "$(R)/abs/marker"
+out=$(inst --rename abs=novo)
+check "rename abs ok" '"ok":true' "$out"
+check "rename abs updates line" "novo|~/claude-profiles/novo||" "$(cat "$(R)/profiles.conf")"
+check "rename abs keeps data reachable" "marker" "$(cat "$(R)/novo/marker" 2>&1)"
+check "rename abs does not recreate old folder" "absent" "$([ -e "$(R)/abs" ] || echo absent)"
+inst --remove novo > /dev/null
+
+# rename the shared-memory source: links follow it
+out=$(inst --add 'fonte|new||')
+out=$(inst --shared-memory fonte --add 'leitor|new||')
+out=$(inst --rename fonte=origem)
+check "relinked after source rename" "$(R)/origem/projects/$key/memory" "$(readlink "$(R)/leitor/projects/$key/memory")"
+inst --remove leitor > /dev/null; inst --remove origem > /dev/null
+
 out=$(env -i HOME="$T_HOME" PATH="$T_HOME/fakebin:/usr/bin:/bin" bash --norc -c ". \"$(R)/_bin/claude-profiles.sh\"; new-claude-profile terceira chrome 'Profile 9'")
 check "new-claude-profile via installed runtime" "terceira|~/claude-profiles/terceira|chrome|Profile 9" "$(cat "$(R)/profiles.conf")"
 check "new-claude-profile seeded from first profile" "skill" "$(cat "$(R)/terceira/skills/s/SKILL.md" 2>&1)"
@@ -83,4 +100,23 @@ check "uninstall ok" '"ok":true' "$out"
 check "block removed" "0" "$(blocks)"
 check "rc content kept after uninstall" "# my bashrc" "$(cat "$T_HOME/.bashrc")"
 check "profiles kept after uninstall" "yes" "$([ -d "$W" ] && [ -f "$(R)/profiles.conf" ] && echo yes)"
+
+# symlinked rc (dotfile managers): backup must be a real copy, the link must survive
+new_home; rmdir "$T_HOME/claude-profiles"
+mkdir -p "$T_HOME/dotfiles"; echo '# real rc' > "$T_HOME/dotfiles/bashrc"; ln -s "$T_HOME/dotfiles/bashrc" "$T_HOME/.bashrc"
+out=$(inst --profile 'a|default||' --shells bash)
+bk=$(ls "$T_HOME"/.bashrc.bak-claude-multi-account-* | head -1)
+check "backup of symlinked rc is a regular file" "regular" "$([ -f "$bk" ] && [ ! -L "$bk" ] && echo regular)"
+check "backup holds the old content" "# real rc" "$(cat "$bk")"
+check "rc symlink kept" "link" "$([ -L "$T_HOME/.bashrc" ] && echo link)"
+
+# BEGIN without END: refuse instead of cutting the rest of the file
+new_home; rmdir "$T_HOME/claude-profiles"
+printf '# BEGIN claude-multi-account\nold line\necho important_after\n' > "$T_HOME/.bashrc"
+before=$(cat "$T_HOME/.bashrc")
+out=$(inst --profile 'a|default||' --shells bash)
+check "unterminated block refused" '"ok":false' "$out"
+check "unterminated block: rc untouched" "$before" "$(cat "$T_HOME/.bashrc")"
+out=$(uninst --shells bash)
+check "uninstall refuses unterminated block" "important_after" "$(cat "$T_HOME/.bashrc")"
 finish

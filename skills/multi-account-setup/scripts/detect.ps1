@@ -52,7 +52,13 @@ $claudeInUserPath = $null; $binInUserPath = $null; $policy = $null
 if ($onWindows) {
     $claudeInUserPath = [bool]($real -and ($userPath -contains (Split-Path $real.Source -Parent).TrimEnd('\')))
     $binInUserPath = [bool]($userPath -contains $bin.TrimEnd('\'))
-    $policy = (Get-ExecutionPolicy).ToString()
+    # skip the Process scope: the skill itself runs scripts with -ExecutionPolicy Bypass
+    $policy = 'Undefined'
+    $list = Get-ExecutionPolicy -List
+    foreach ($scope in 'MachinePolicy', 'UserPolicy', 'CurrentUser', 'LocalMachine') {
+        $v = (($list | Where-Object { "$($_.Scope)" -eq $scope }).ExecutionPolicy) -as [string]
+        if ($v -and $v -ne 'Undefined') { $policy = $v; break }
+    }
 }
 
 $defaultEmail = ''

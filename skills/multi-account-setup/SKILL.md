@@ -71,7 +71,7 @@ Git Bash on Windows gets no commands from this setup; tell them to use PowerShel
 Load the commands in a fresh shell and list the profiles:
 
 - bash: `bash -ic 'ccl' 2>/dev/null`; zsh: `zsh -ic 'ccl'`
-- Windows: `powershell -NoProfile -Command ". $HOME\claude-profiles\_bin\claude-profiles.ps1; ccl"`, then `powershell -Command "Get-Command ccl"` to prove the profile itself loads.
+- Windows: `powershell -NoProfile -Command '. $HOME\claude-profiles\_bin\claude-profiles.ps1; ccl'`, then `powershell -Command 'Get-Command ccl'` to prove the profile itself loads. Keep the single quotes: from Git Bash, double quotes would let bash expand `$HOME` into a path PowerShell cannot use.
 
 Done when every account name appears. If not, see [reference/troubleshooting.md](reference/troubleshooting.md).
 

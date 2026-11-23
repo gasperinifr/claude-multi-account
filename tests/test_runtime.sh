@@ -57,5 +57,32 @@ for sh in $shells; do
 
     out=$(run_in $sh 'claude 9; echo rc=$?')
     check "$sh: number out of range is an argument" "ARGS=9" "$out"
+
+    out=$(run_in $sh 'claude trabalho mcp add -s user x')
+    check "$sh: -s after a subcommand is left alone" "ARGS=mcp add -s user x" "$out"
+    out=$(run_in $sh 'claude trabalho -p x -- -s')
+    check "$sh: -s after -- is left alone" "ARGS=-p x -- -s" "$out"
+
+    # an alias from an old local install, defined above our block
+    if [ "$sh" = zsh ]; then
+        out=$(env -i HOME="$T_HOME" PATH="$T_HOME/fakebin:/usr/bin:/bin" "$ZSH_BIN" -f -c "alias claude=/nonexistent/claude
+. '$SCRIPTS/claude-profiles.sh'
+claude trabalho -p oi
+whence -w ccb" </dev/null 2>&1)
+    else
+        out=$(env -i HOME="$T_HOME" PATH="$T_HOME/fakebin:/usr/bin:/bin" bash --norc --noprofile -c "shopt -s expand_aliases
+alias claude=/nonexistent/claude
+. '$SCRIPTS/claude-profiles.sh'
+claude trabalho -p oi
+type -t ccb" </dev/null 2>&1)
+    fi
+    check "$sh: pre-existing alias does not hijack the wrapper" "DIR=$W ARGS=-p oi" "$out"
+    check "$sh: functions still load with an alias present" "function" "$out"
+
+    # claude only in ~/.claude/local (old local installer), not on PATH
+    mkdir -p "$T_HOME/.claude/local"; mv "$T_HOME/fakebin/claude" "$T_HOME/.claude/local/claude"
+    out=$(run_in $sh 'claude trabalho -p oi')
+    check "$sh: falls back to ~/.claude/local/claude" "DIR=$W ARGS=-p oi" "$out"
+    mv "$T_HOME/.claude/local/claude" "$T_HOME/fakebin/claude"
 done
 finish
