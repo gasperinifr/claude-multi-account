@@ -1,0 +1,10 @@
+{
+  "name": "multi-account",
+  "description": "Several Claude accounts side by side on one computer (Linux and Windows): one config folder per account, terminal commands to switch, one browser profile per account.",
+  "version": "0.1.0",
+  "author": { "name": "Francisco Gasperini", "url": "https://github.com/gasperinifr" },
+  "license": "MIT",
+  "homepage": "https://github.com/gasperinifr/claude-multi-account",
+  "repository": "https://github.com/gasperinifr/claude-multi-account",
+  "keywords": ["accounts", "profiles", "claude-code", "claude-in-chrome", "skill"]
+}

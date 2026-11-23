@@ -1,0 +1,12 @@
+{
+  "name": "multi-account",
+  "description": "Several Claude accounts side by side on one computer.",
+  "owner": { "name": "Francisco Gasperini", "url": "https://github.com/gasperinifr" },
+  "plugins": [
+    {
+      "name": "multi-account",
+      "source": "./",
+      "description": "Guided setup of several Claude Code accounts on one machine, with a browser profile per account."
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+# claude-multi-account
+
+Use several Claude accounts on one computer at the same time (for example work and personal), without logging out and back in. A Claude Code skill walks you through the setup and does the file work with tested scripts.
+
+[Leia em português](README.pt-BR.md)
+
+## What you get
+
+- One folder per account. Each keeps its own login, history, skills and settings.
+- Terminal commands:
+
+| command | what it does |
+|---|---|
+| `claude work` | open Claude Code in the `work` account |
+| `claude` | pick an account from a list (Enter = last used) |
+| `ccp work` | pin `work` for this terminal, so plain `claude` goes there |
+| `ccl` | list accounts and who is logged in on each |
+| `ccb work` | open the browser profile linked to `work`, at claude.ai |
+| `ccw work` | open that browser and Claude Code with `--chrome`, together |
+| `ccn work` | open a new clean terminal window for `work` |
+| `new-claude-profile name` | add another account later |
+
+- Optionally, one browser profile (Chrome, Brave, Edge or Chromium) per account, so the Claude in Chrome extension and the Claude Code session are always on the same account.
+
+The account you already use stays where it is (`~/.claude`). Nothing is lost.
+
+## Install
+
+In Claude Code (the terminal, or the **Code** tab of the Claude Desktop app), logged into the account you already use:
+
+```
+/plugin marketplace add gasperinifr/claude-multi-account
+/plugin install multi-account@multi-account
+```
+
+Then just ask: *"set up my Claude accounts"*. The skill detects your system, asks for a name for each account and which browser profile goes with it, shows what will change, and installs after you say yes.
+
+Without the plugin system: copy `skills/multi-account-setup` into `~/.claude/skills/`.
+
+## What changes on your computer
+
+- `~/claude-profiles/`: one folder per new account, the commands in `_bin/`, the list of accounts in `profiles.conf`, and your personal `MANUAL.md`.
+- A three-line block in `~/.bashrc` / `~/.zshrc` (Linux) or in your PowerShell profile (Windows), between `# BEGIN claude-multi-account` and `# END claude-multi-account`. A backup is made before every edit.
+- Windows, only if you agree: `~/claude-profiles/_bin` at the front of your user PATH (for cmd), and PowerShell's execution policy set to RemoteSigned for your user.
+
+Logins, conversations and credentials are never copied between accounts.
+
+## Undo
+
+Ask Claude to *"uninstall the multi-account setup"*. It removes the shell block (and the PATH entry on Windows) and keeps your account folders, so nothing is lost.
+
+## Limits
+
+- Linux (bash, zsh, including WSL) and Windows (PowerShell, cmd). macOS, fish and Git Bash are not supported yet.
+- The Windows scripts are tested with PowerShell 7 on Linux; the Windows-only parts (user PATH, execution policy, cmd shims, folder junctions) have **not yet been tested on a real Windows machine**. Reports welcome.
+- Claude Desktop: only its Code tab can run the skill, and the commands are for the terminal. The regular chat runs in the cloud and cannot touch your computer.
+- All accounts live under the same OS user, so one account can read the other's files, conversations included. Handy (one account can continue or fork the other's conversation), but it is not isolation. For real separation use one OS user per account.
+
+## Development
+
+`bash tests/run_all.sh` runs everything (needs `zsh` and `pwsh`, or `ZSH_BIN` / `PWSH_BIN` pointing at them). Design and plan in `docs/superpowers/`.
+
+MIT license.
