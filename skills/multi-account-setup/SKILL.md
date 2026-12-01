@@ -121,7 +121,12 @@ Tell the user what only they can do, in order:
 4. Test with `ccw <name>` for an account with a browser profile (it opens that browser profile and Claude Code together), or with `claude <name>` when no account has one.
 5. Their manual is `~/claude-profiles/MANUAL.md`; `ccl` shows which login each account has.
 
-Then tell them plainly: all accounts live under the same computer user, so a session in one account can read the other account's files, conversations included. That is also what lets one account read, continue or fork the other's conversation (`claude --resume <id> --fork-session`). Real separation needs one OS user per account.
+Then show them what the accounts can do together, as a feature: all accounts live under the same computer user, so one account can pick up a conversation started in another. Useful for big projects spread over several chats and accounts. Two ways:
+
+- **Ask Claude.** In any account, ask it to read a conversation from another account and carry on from it. Conversations are the `.jsonl` files in `<account folder>/projects/<project folder>/` (the original account: `~/.claude/projects/`).
+- **Resume it fully.** `claude --resume <id>` only looks in the current account, so first copy `<id>.jsonl` into the same `projects/<project folder>/` of the current account, then run `claude --resume <id> --fork-session` from that project's folder. The fork keeps the original untouched.
+
+If they did not choose shared memory, mention they can turn it on later. Close with one sentence: this is not isolation, since each account can read the others' files, so for sensitive data (client data in a work account, say) use one OS user per account.
 
 ## Managing an existing setup
 
@@ -129,6 +134,7 @@ Show the current accounts (from `detect` or `ccl`) and ask what they want. Valid
 
 - **Add an account:** steps 2 to 4 for it, then `install --add 'name|new|browser|folder' --seed-from <first account>`, then step 8 for it.
 - **Rename:** `install --rename old=new`. It moves the folder too, so ask them to close that account's sessions first.
+- **Turn on shared memory later:** run the full install again with the same `--profile` lines (read them from `profiles.conf`) plus `--shared-memory <account>` (Windows: same `-Profiles` plus `-SharedMemory <account>`), dry-run first.
 - **Relink a browser profile:** `install --set-browser 'name|browser|folder'`, still one browser profile per account.
 - **Remove an account:** `install --remove name` takes it off the list and keeps its folder. That folder holds the account's login, history and conversations. Delete it only when they explicitly ask, and only after showing its path and size (`du -sh <folder>`) and getting a fresh yes; ask them to close that account's sessions first. This is the one change you make by hand: `rm -rf "<folder>"` (Windows: `Remove-Item -Recurse -Force "<folder>"`).
 - **Uninstall:** run `uninstall`. It removes the block from the shell startup files (with backups) and, on Windows, the PATH entry. It keeps `~/claude-profiles` and `~/.claude`; tell them where these are.
