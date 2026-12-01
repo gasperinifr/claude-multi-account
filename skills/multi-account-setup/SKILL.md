@@ -1,6 +1,6 @@
 ---
 name: multi-account-setup
-description: Sets up several Claude accounts side by side on one computer (Linux or Windows) so the user switches by command instead of logging out. One config folder per account, terminal commands (`claude <name>`, `ccl`, `ccw`...) and one browser profile per account for Claude in Chrome. Use when the user wants two or more Claude accounts on the same machine (work + personal, "duas contas Claude", "trocar de conta sem logout"), or wants to add, rename, relink or remove an account, or uninstall a setup made by this skill.
+description: Sets up several Claude accounts side by side on one computer (Linux or Windows) so the user switches by command instead of logging out. One config folder per account, terminal commands (`claude <name>`, `ccl`, `ccw`...) and one browser profile per account for Claude in Chrome. Use when the user wants two or more Claude accounts on the same machine (work + personal, switching accounts without logging out), or wants to add, rename, relink or remove an account, or uninstall a setup made by this skill.
 ---
 
 # Multi-account setup

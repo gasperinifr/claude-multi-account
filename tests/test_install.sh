@@ -17,18 +17,18 @@ echo skill > "$T_HOME/.claude/skills/s/SKILL.md"
 echo secret > "$T_HOME/.claude/.credentials.json"
 echo '{}' > "$T_HOME/.claude/projects/p/a.jsonl"
 
-ARGS=(--profile 'pessoal|default|brave|Default' --profile 'trabalho|new|brave|Profile 1' --seed-from pessoal --shells bash)
+ARGS=(--profile 'personal|default|brave|Default' --profile 'work|new|brave|Profile 1' --seed-from personal --shells bash)
 out=$(inst "${ARGS[@]}")
 check "clean install ok" '"ok":true' "$out"
 conf=$(grep -v '^#' "$(R)/profiles.conf")
-check "conf default line" "pessoal|default|brave|Default" "$conf"
-check "conf new line" "trabalho|~/claude-profiles/trabalho|brave|Profile 1" "$conf"
+check "conf default line" "personal|default|brave|Default" "$conf"
+check "conf new line" "work|~/claude-profiles/work|brave|Profile 1" "$conf"
 check "runtime copied" "yes" "$([ -f "$(R)/_bin/claude-profiles.sh" ] && [ -f "$(R)/_bin/install.sh" ] && echo yes)"
 check "one block" "1" "$(blocks)"
 check "one backup" "1" "$(nbackups)"
 check "original rc content kept" "# my bashrc" "$(cat "$T_HOME/.bashrc")"
 
-W="$(R)/trabalho"
+W="$(R)/work"
 check "settings path rewritten" "node $W/statusline.mjs" "$(cat "$W/settings.json")"
 check ".claude.json neighbour untouched" "\"x\": \"$T_HOME/.claude.json\"" "$(cat "$W/settings.json")"
 check "skill seeded" "skill" "$(cat "$W/skills/s/SKILL.md" 2>&1)"
@@ -49,7 +49,7 @@ check "same browser profile twice rejected" '"ok":false' "$out"
 out=$(inst --profile 'a|default|firefox|x' --shells bash); check "unknown browser rejected" '"ok":false' "$out"
 check "rejections left conf alone" "$conf_before" "$(cat "$(R)/profiles.conf")"
 
-out=$(inst "${ARGS[@]}" --shared-memory pessoal)
+out=$(inst "${ARGS[@]}" --shared-memory personal)
 key=$(printf '%s' "$T_HOME" | sed 's/[^A-Za-z0-9]/-/g')
 link="$W/projects/$key/memory"
 check "memory is symlink" "yes" "$([ -L "$link" ] && echo yes)"
@@ -59,41 +59,41 @@ out=$(inst --add 'extra|new||')
 check "add ok" '"ok":true' "$out"
 check "add appended" "extra|~/claude-profiles/extra||" "$(cat "$(R)/profiles.conf")"
 check "add created folder" "yes" "$([ -d "$(R)/extra" ] && echo yes)"
-out=$(inst --rename extra=outro)
+out=$(inst --rename extra=other)
 check "rename ok" '"ok":true' "$out"
-check "rename line" "outro|~/claude-profiles/outro||" "$(cat "$(R)/profiles.conf")"
-check "rename folder" "yes" "$([ -d "$(R)/outro" ] && [ ! -e "$(R)/extra" ] && echo yes)"
-out=$(inst --set-browser 'outro|chrome|Default')
-check "set-browser" "outro|~/claude-profiles/outro|chrome|Default" "$(cat "$(R)/profiles.conf")"
-out=$(inst --remove outro)
+check "rename line" "other|~/claude-profiles/other||" "$(cat "$(R)/profiles.conf")"
+check "rename folder" "yes" "$([ -d "$(R)/other" ] && [ ! -e "$(R)/extra" ] && echo yes)"
+out=$(inst --set-browser 'other|chrome|Default')
+check "set-browser" "other|~/claude-profiles/other|chrome|Default" "$(cat "$(R)/profiles.conf")"
+out=$(inst --remove other)
 check "remove ok" '"ok":true' "$out"
-check_not "remove drops line" "outro|" "$(cat "$(R)/profiles.conf")"
-check "remove keeps folder" "yes" "$([ -d "$(R)/outro" ] && echo yes)"
+check_not "remove drops line" "other|" "$(cat "$(R)/profiles.conf")"
+check "remove keeps folder" "yes" "$([ -d "$(R)/other" ] && echo yes)"
 
-out=$(inst --dry-run --add 'seco|new||')
+out=$(inst --dry-run --add 'dryrun|new||')
 check "dry run ok" '"ok":true' "$out"
-check "dry run writes nothing" "absent" "$([ -d "$(R)/seco" ] || grep -q seco "$(R)/profiles.conf" || echo absent)"
+check "dry run writes nothing" "absent" "$([ -d "$(R)/dryrun" ] || grep -q dryrun "$(R)/profiles.conf" || echo absent)"
 
 # rename a profile registered with an absolute path inside ~/claude-profiles
 out=$(inst --add "abs|$(R)/abs||")
 echo marker > "$(R)/abs/marker"
-out=$(inst --rename abs=novo)
+out=$(inst --rename abs=renamed)
 check "rename abs ok" '"ok":true' "$out"
-check "rename abs updates line" "novo|~/claude-profiles/novo||" "$(cat "$(R)/profiles.conf")"
-check "rename abs keeps data reachable" "marker" "$(cat "$(R)/novo/marker" 2>&1)"
+check "rename abs updates line" "renamed|~/claude-profiles/renamed||" "$(cat "$(R)/profiles.conf")"
+check "rename abs keeps data reachable" "marker" "$(cat "$(R)/renamed/marker" 2>&1)"
 check "rename abs does not recreate old folder" "absent" "$([ -e "$(R)/abs" ] || echo absent)"
-inst --remove novo > /dev/null
+inst --remove renamed > /dev/null
 
 # rename the shared-memory source: links follow it
-out=$(inst --add 'fonte|new||')
-out=$(inst --shared-memory fonte --add 'leitor|new||')
-out=$(inst --rename fonte=origem)
-check "relinked after source rename" "$(R)/origem/projects/$key/memory" "$(readlink "$(R)/leitor/projects/$key/memory")"
-inst --remove leitor > /dev/null; inst --remove origem > /dev/null
+out=$(inst --add 'source|new||')
+out=$(inst --shared-memory source --add 'reader|new||')
+out=$(inst --rename source=origin)
+check "relinked after source rename" "$(R)/origin/projects/$key/memory" "$(readlink "$(R)/reader/projects/$key/memory")"
+inst --remove reader > /dev/null; inst --remove origin > /dev/null
 
-out=$(env -i HOME="$T_HOME" PATH="$T_HOME/fakebin:/usr/bin:/bin" bash --norc -c ". \"$(R)/_bin/claude-profiles.sh\"; new-claude-profile terceira chrome 'Profile 9'")
-check "new-claude-profile via installed runtime" "terceira|~/claude-profiles/terceira|chrome|Profile 9" "$(cat "$(R)/profiles.conf")"
-check "new-claude-profile seeded from first profile" "skill" "$(cat "$(R)/terceira/skills/s/SKILL.md" 2>&1)"
+out=$(env -i HOME="$T_HOME" PATH="$T_HOME/fakebin:/usr/bin:/bin" bash --norc -c ". \"$(R)/_bin/claude-profiles.sh\"; new-claude-profile third chrome 'Profile 9'")
+check "new-claude-profile via installed runtime" "third|~/claude-profiles/third|chrome|Profile 9" "$(cat "$(R)/profiles.conf")"
+check "new-claude-profile seeded from first profile" "skill" "$(cat "$(R)/third/skills/s/SKILL.md" 2>&1)"
 
 out=$(uninst --shells bash)
 check "uninstall ok" '"ok":true' "$out"

@@ -1,76 +1,76 @@
-# claude-multi-account — design
+# claude-multi-account: design
 
-Data: 2026-11-23. Autor do pedido: Francisco. Base: o sistema dele em `~/claude-profiles` (README + `_bin/claude-profiles.sh`).
+Date: 2026-11-23. Based on the author's hand-made setup in `~/claude-profiles` (a README plus `_bin/claude-profiles.sh`).
 
-## Intenção
+## Intent
 
-Qualquer usuário do Claude Code instala uma skill a partir do GitHub e ela monta, conversando com ele, várias contas Claude convivendo na mesma máquina, sem login/logout: uma pasta de configuração por conta, comandos no terminal para abrir cada uma, e cada conta ligada (opcionalmente) a um perfil próprio do Chrome/Brave/Edge para a extensão Claude in Chrome.
+Any Claude Code user installs a skill from GitHub, and through a conversation it sets up several Claude accounts living side by side on one machine, with no logging in and out. Each account gets its own config folder and terminal commands to open it. Optionally, each account is linked to its own Chrome/Brave/Edge profile for the Claude in Chrome extension.
 
-O sistema do Francisco funciona, mas é feito à mão para o PC dele (nomes, e-mails, pastas do Brave, só bash). A skill generaliza isso.
+The original setup works, but it was built by hand for one PC: names, e-mails and Brave folders are hard-coded, and it is bash only. The skill generalizes it.
 
-## Objetivos
+## Goals
 
-- Funcionar em Linux (bash e zsh) e Windows (PowerShell e cmd).
-- A skill guia: detecta o ambiente, pergunta quantas contas e o nome de cada uma, liga cada conta a um perfil de navegador (ou nenhum), instala, verifica e entrega um manual com os nomes do usuário.
-- Comandos resultantes (mesmos nomes do sistema original):
-  - `claude [perfil] [args]` — abre o Claude Code naquela conta; sem perfil, seletor com o último usado como padrão; `-s` vira `--dangerously-skip-permissions`.
-  - `ccl` — lista perfis e o e-mail logado em cada um.
-  - `ccp [perfil]` — fixa o perfil para o terminal atual.
-  - `ccb [perfil]` — abre o navegador no perfil ligado àquela conta, em claude.ai.
-  - `ccw [perfil]` — abre o navegador da conta e o Claude Code com `--chrome`.
-  - `ccn [perfil]` — abre uma janela de terminal nova, sem variáveis herdadas de uma sessão do Claude Code.
-  - `new-claude-profile <nome>` — cria mais uma conta depois da instalação.
-- Reexecutar a skill é seguro: detecta a instalação existente e oferece adicionar conta, renomear, mudar navegador ou desinstalar.
+- Work on Linux (bash and zsh) and Windows (PowerShell and cmd).
+- The skill guides the user: it detects the environment, asks how many accounts and a name for each, links each account to a browser profile (or none), installs, verifies, and hands over a manual written with the user's own names.
+- Resulting commands (same names as the original system):
+  - `claude [profile] [args]`: opens Claude Code in that account. Without a profile, a picker with the last used one as default. `-s` becomes `--dangerously-skip-permissions`.
+  - `ccl`: lists profiles and the e-mail logged in on each.
+  - `ccp [profile]`: pins the profile for the current terminal.
+  - `ccb [profile]`: opens the browser in the profile linked to that account, at claude.ai.
+  - `ccw [profile]`: opens the account's browser and Claude Code with `--chrome`.
+  - `ccn [profile]`: opens a new terminal window without variables inherited from a Claude Code session.
+  - `new-claude-profile <name>`: adds another account after installation.
+- Running the skill again is safe: it detects the existing install and offers to add an account, rename, change the browser, or uninstall.
 
-## Não-objetivos
+## Non-goals
 
-- macOS (credenciais no Keychain; sem como testar). O script bash tende a funcionar lá, mas não é prometido.
-- fish, nushell e outros shells.
-- Fazer o app Claude Desktop ou extensões de IDE trocarem de conta. O Desktop pode rodar a skill; os comandos resultantes são de terminal.
-- Migrar instalações feitas à mão (como a do próprio Francisco): se `~/claude-profiles` existir sem o arquivo de registro da skill, ela para e explica.
-- Criar perfis de navegador por script. A skill orienta o usuário a criar pela interface do navegador e detecta de novo.
+- macOS (credentials live in the Keychain; no way to test). The bash script will probably work there, but it is not promised.
+- fish, nushell and other shells.
+- Making the Claude Desktop app or IDE extensions switch accounts. Desktop can run the skill; the resulting commands are for the terminal.
+- Migrating hand-made setups (like the author's own): if `~/claude-profiles` exists without the skill's registry file, the skill stops and explains.
+- Creating browser profiles by script. The skill tells the user to create them in the browser UI and detects again.
 
-## Antiobjetivos (falha mesmo se “funcionar”)
+## Anti-goals (failure even if it "works")
 
-- Perder login, histórico, skills ou configurações da conta que o usuário já tem.
-- Tocar em `.credentials.json`/tokens, ou apagar transcrições sem pedido explícito.
-- Editar `.bashrc`/`.zshrc`/perfil do PowerShell sem backup, ou duplicar o bloco a cada execução.
-- Mudar política de execução, PATH ou qualquer configuração de sistema sem perguntar.
-- Duas contas ligadas ao mesmo perfil de navegador (a extensão só guarda um login por perfil; é a causa nº 1 de “o Claude Code não acha meu navegador”).
-- Código gerado diferente para cada usuário (por isso os scripts são fixos e testados).
+- Losing the login, history, skills or settings of the account the user already has.
+- Touching `.credentials.json` or tokens, or deleting transcripts without an explicit request.
+- Editing `.bashrc`/`.zshrc`/the PowerShell profile without a backup, or duplicating the block on every run.
+- Changing the execution policy, PATH or any system setting without asking.
+- Two accounts linked to the same browser profile (the extension keeps one login per profile; this is the number one cause of "Claude Code can't find my browser").
+- Generated code that differs per user (that is why the scripts are fixed and tested).
 
-## Restrições técnicas verificadas
+## Verified technical constraints
 
-- `CLAUDE_CONFIG_DIR` é o mecanismo oficial. Com a variável definida, **tudo** vai para dentro da pasta, inclusive `.claude.json` (confirmado: `~/claude-profiles/principal/.claude.json`). Sem ela, o Claude Code usa `~/.claude/` + `~/.claude.json`.
-- Consequência: a conta existente **não** pode virar `CLAUDE_CONFIG_DIR=~/.claude`, porque passaria a procurar `~/.claude/.claude.json` e perderia o estado global. O perfil padrão é “variável não definida”.
-- A extensão Claude in Chrome guarda um login por perfil de navegador; sessão do Claude Code e extensão precisam estar na mesma conta.
-- O mapa conta → navegador usa o nome da **pasta** do perfil (`Default`, `Profile 1`), não o nome exibido; pasta inexistente faz o navegador criar um perfil em branco (bug real do sistema original). Os nomes saem de `Local State` → `profile.info_cache`.
-- Windows: PowerShell com política `Restricted` não carrega o perfil; `cmd` só enxerga o wrapper se a pasta dele vier antes do `claude` real no PATH do usuário.
+- `CLAUDE_CONFIG_DIR` is the official mechanism. When it is set, **everything** goes inside that folder, including `.claude.json` (confirmed on the author's machine). Without it, Claude Code uses `~/.claude/` plus `~/.claude.json`.
+- Consequence: the existing account **cannot** become `CLAUDE_CONFIG_DIR=~/.claude`, because Claude Code would then look for `~/.claude/.claude.json` and lose its global state. The default profile means "variable not set".
+- The Claude in Chrome extension keeps one login per browser profile; the Claude Code session and the extension must be on the same account.
+- The account-to-browser map uses the profile **folder** name (`Default`, `Profile 1`), not the display name. A folder that does not exist makes the browser create a blank profile (a real bug in the original system). Names come from `Local State` → `profile.info_cache`.
+- Windows: PowerShell with the `Restricted` policy does not load the profile; `cmd` only sees the wrapper if its folder comes before the real `claude` in the user PATH.
 
-## Abordagens consideradas
+## Approaches considered
 
-1. **Skill + scripts fixos e testados (escolhida).** O repositório traz o runtime (bash/zsh e PowerShell + shim cmd), um detector de ambiente/navegadores e um instalador não interativo. A skill conduz a conversa e chama o instalador com os parâmetros. Mesmo código para todos; bug corrigido uma vez vale para todos.
-2. Skill só com instruções, Claude escreve os scripts na hora. Adapta-se a qualquer máquina, mas cada usuário recebe código diferente e não testado. Rejeitada pelo antiobjetivo.
-3. Instalador `curl | bash` / `irm | iex` com a skill como fachada. Funciona sem Claude, mas perde a condução, que é o ponto do pedido.
+1. **Skill plus fixed, tested scripts (chosen).** The repository ships the runtime (bash/zsh, and PowerShell plus cmd shims), an environment and browser detector, and a non-interactive installer. The skill runs the conversation and calls the installer with flags. Same code for everyone; a bug fixed once is fixed for all.
+2. Skill with instructions only, Claude writes the scripts on the spot. Adapts to any machine, but every user gets different, untested code. Rejected by the anti-goal.
+3. A `curl | bash` / `irm | iex` installer with the skill as a front. Works without Claude, but loses the guidance, which is the point of the request.
 
-Escolha do Francisco: 1, com as decisões abaixo.
+The author chose 1, with the decisions below.
 
-## Decisões tomadas
+## Decisions
 
-**Do Francisco:**
-- Público: qualquer usuário; instala do GitHub como skill e a skill monta tudo.
-- O nome de cada conta é escolhido durante a skill.
-- Para cada conta, o usuário decide se liga a um perfil de navegador; a skill explica que cada conta precisa de perfil próprio (perfis diferentes do mesmo navegador bastam).
-- Roda pelo Claude Code no terminal ou pelo Claude Desktop, porque mexe em arquivos e comandos do PC.
-- Escopo completo na v1 (inclui os extras opcionais).
+**The author's:**
+- Audience: any user; they install it from GitHub as a skill and the skill sets everything up.
+- Each account's name is chosen during the skill.
+- For each account, the user decides whether to link a browser profile; the skill explains that each account needs its own profile (different profiles of the same browser are enough).
+- Runs from Claude Code in the terminal or from Claude Desktop, because it changes files and commands on the PC.
+- Full scope in v1 (including the optional extras).
 
-**Minhas (aprovadas na lista que ele confirmou):**
-- A conta atual fica em `~/.claude` como perfil padrão (sem `CLAUDE_CONFIG_DIR`); contas novas em `~/claude-profiles/<nome>`.
-- Distribuição: o repositório é um plugin marketplace (`/plugin marketplace add <dono>/claude-multi-account` + `/plugin install`) e também funciona copiando a pasta da skill para `~/.claude/skills/`.
-- Backup antes de editar arquivo de shell; idempotente; caminho de desinstalação.
-- Extras opcionais: memória compartilhada entre contas; aviso de que uma conta enxerga as conversas da outra (mesmo usuário do SO).
+**Mine (approved in the list the author confirmed):**
+- The current account stays in `~/.claude` as the default profile (no `CLAUDE_CONFIG_DIR`); new accounts go to `~/claude-profiles/<name>`.
+- Distribution: the repository is a plugin marketplace (`/plugin marketplace add <owner>/claude-multi-account` plus `/plugin install`) and also works by copying the skill folder into `~/.claude/skills/`.
+- Backup before editing any shell file; idempotent; an uninstall path.
+- Optional extras: memory shared between accounts; a warning that one account can see the other's conversations (same OS user).
 
-## Arquitetura
+## Architecture
 
 ```
 claude-multi-account/
@@ -78,115 +78,115 @@ claude-multi-account/
 │   ├── plugin.json
 │   └── marketplace.json
 ├── skills/multi-account-setup/
-│   ├── SKILL.md                    a conversa guiada
+│   ├── SKILL.md                    the guided conversation
 │   ├── reference/troubleshooting.md
 │   └── scripts/
-│       ├── claude-profiles.sh      runtime bash/zsh (instalado em ~/claude-profiles/_bin)
-│       ├── claude-profiles.ps1     runtime PowerShell
-│       ├── claude.cmd + cc*.cmd    shims para cmd (chamam o .ps1)
-│       ├── detect.sh / detect.ps1  ambiente + navegadores/perfis, saída JSON
-│       ├── install.sh / install.ps1    instalador não interativo (flags)
+│       ├── claude-profiles.sh      bash/zsh runtime (installed into ~/claude-profiles/_bin)
+│       ├── claude-profiles.ps1     PowerShell runtime
+│       ├── claude.cmd + cc*.cmd    cmd shims (they call the .ps1)
+│       ├── detect.sh / detect.ps1  environment + browsers/profiles, JSON output
+│       ├── install.sh / install.ps1    non-interactive installer (flags)
 │       └── uninstall.sh / uninstall.ps1
-├── tests/                          testes com HOME falso e claude falso
+├── tests/                          tests with a fake HOME and a fake claude
 ├── README.md (EN) + README.pt-BR.md
 └── LICENSE (MIT)
 ```
 
-### Registro de perfis
+### Profile registry
 
-`~/claude-profiles/profiles.conf`, lido pelos dois runtimes. Uma linha por perfil, separador `|`:
+`~/claude-profiles/profiles.conf`, read by both runtimes. One line per profile, `|` as separator:
 
 ```
 # name|config_dir|browser|browser_profile_dir
-pessoal|default|brave|Default
-trabalho|~/claude-profiles/trabalho|brave|Profile 1
-teste|~/claude-profiles/teste||
+personal|default|brave|Default
+work|~/claude-profiles/work|brave|Profile 1
+test|~/claude-profiles/test||
 ```
 
-- `default` = sem `CLAUDE_CONFIG_DIR` (a conta original em `~/.claude`).
-- `browser` ∈ `chrome|brave|edge|chromium|` (vazio = sem navegador).
-- Ordem das linhas = número no seletor.
-- Nome: `^[a-z0-9][a-z0-9-]{0,23}$`, sem colidir com `default` nem com nomes começando em `_`.
-- `.last-profile` guarda o último usado, como hoje.
+- `default` = no `CLAUDE_CONFIG_DIR` (the original account in `~/.claude`).
+- `browser` ∈ `chrome|brave|edge|chromium|` (empty = no browser).
+- Line order = number in the picker.
+- Name: `^[a-z0-9][a-z0-9-]{0,23}$`, not colliding with `default` nor starting with `_`.
+- `.last-profile` keeps the last one used, as today.
 
-### Runtime (comportamento herdado do script original, com estas mudanças)
+### Runtime (behaviour inherited from the original script, with these changes)
 
-- Lê `profiles.conf` em vez de varrer pastas.
-- Perfil `default`: `unset CLAUDE_CONFIG_DIR`; e-mail lido de `~/.claude.json`. Demais: `export CLAUDE_CONFIG_DIR=<dir>`; e-mail de `<dir>/.claude.json` (`oauthAccount.emailAddress`).
-- Chama o binário real (`command claude` no bash/zsh; no PowerShell, `Get-Command claude -CommandType Application -All` excluindo a pasta `_bin`).
-- bash/zsh: um único arquivo compatível com os dois (sem `declare -A`, sem `read -p`, sem indexar arrays).
-- `ccb`: localiza o executável do navegador escolhido (Linux: nomes no PATH; Windows: caminhos padrão em Program Files/LocalAppData) e abre `--profile-directory=<pasta> https://claude.ai/`.
-- `ccn`: Linux tenta `x-terminal-emulator`, `gnome-terminal`, `konsole`, `xfce4-terminal`, `xterm`; Windows usa `wt` se existir, senão uma janela nova do PowerShell; em ambos remove `CLAUDE_CODE_*`, `CLAUDECODE`, `CLAUDE_PID`.
-- Título da janela com perfil e e-mail.
+- Reads `profiles.conf` instead of scanning folders.
+- `default` profile: `unset CLAUDE_CONFIG_DIR`; e-mail read from `~/.claude.json`. Others: `export CLAUDE_CONFIG_DIR=<dir>`; e-mail from `<dir>/.claude.json` (`oauthAccount.emailAddress`).
+- Calls the real binary (`command claude` in bash/zsh; in PowerShell, `Get-Command claude -CommandType Application -All` excluding the `_bin` folder).
+- bash/zsh: a single file compatible with both (no `declare -A`, no `read -p`, no array indexing).
+- `ccb`: finds the chosen browser's executable (Linux: names on PATH; Windows: default paths under Program Files/LocalAppData) and opens `--profile-directory=<folder> https://claude.ai/`.
+- `ccn`: Linux tries `x-terminal-emulator`, `gnome-terminal`, `konsole`, `xfce4-terminal`, `xterm`; Windows uses `wt` if present, otherwise a new PowerShell window. Both remove `CLAUDE_CODE_*`, `CLAUDECODE`, `CLAUDE_PID`.
+- Window title shows the profile and e-mail.
 
 ### Detector
 
-`detect.sh`/`detect.ps1` imprimem JSON:
-- SO, shell atual, arquivos de inicialização existentes (`.bashrc`, `.zshrc`, `$PROFILE`), local do `claude` real e versão;
-- se `~/.claude` existe e o e-mail logado nele;
-- se `~/claude-profiles` existe e se tem `profiles.conf` (instalação da skill) ou não (instalação manual → parar);
-- Windows: política de execução efetiva, se a pasta `_bin` já está no PATH do usuário e se o `claude` real está no PATH do usuário ou da máquina;
-- navegadores Chromium encontrados e, para cada um, a lista `pasta → nome exibido` dos perfis (lida de `Local State`).
+`detect.sh`/`detect.ps1` print JSON:
+- OS, current shell, existing startup files (`.bashrc`, `.zshrc`, `$PROFILE`), location and version of the real `claude`;
+- whether `~/.claude` exists and the e-mail logged in there;
+- whether `~/claude-profiles` exists and whether it has `profiles.conf` (skill install) or not (manual install → stop);
+- Windows: effective execution policy, whether `_bin` is already on the user PATH, and whether the real `claude` is on the user or machine PATH;
+- Chromium browsers found and, for each, the `folder → display name` list of profiles (read from `Local State`).
 
-### Instalador
+### Installer
 
-Não interativo; a skill monta a linha de comando a partir da conversa. Exemplo:
+Non-interactive; the skill builds the command line from the conversation. Example:
 
 ```
-install.sh --profile pessoal=default:brave:Default \
-           --profile trabalho=new:brave:"Profile 1" \
+install.sh --profile personal=default:brave:Default \
+           --profile work=new:brave:"Profile 1" \
            --seed-from default --shared-memory no --shells bash
 ```
 
-Faz, nesta ordem e sem nada destrutivo:
-1. Cria `~/claude-profiles/_bin`, copia o runtime, escreve `profiles.conf`.
-2. Cria a pasta de cada perfil novo; se `--seed-from`, copia `settings.json`, `CLAUDE.md`, `skills/`, `commands/`, `agents/`, `hooks/`, `statusline*` e `plugins/` do perfil-modelo, reescrevendo caminhos absolutos da pasta de origem para a nova dentro de `settings.json`. Nunca copia credenciais, `.claude.json`, `projects/` nem histórico.
-3. Memória compartilhada (opcional): a pasta `projects/<chave-da-home>/memory` de cada perfil novo vira link para a do perfil padrão (Linux symlink; Windows junction, que não exige admin). Vale só para conversas abertas na pasta pessoal, como no sistema original; documentado.
-4. Arquivos de shell: backup `<arquivo>.bak-claude-multi-account-<data>`, depois bloco entre `# BEGIN claude-multi-account` / `# END claude-multi-account` com o `source`/dot-source. Se o bloco já existe, substitui.
-5. Windows: só se a skill passar `--add-to-path` (o usuário autorizou), prefixa `_bin` no PATH do usuário para os shims de cmd; só se passar `--set-execution-policy` (autorizado), aplica `RemoteSigned` em `CurrentUser`.
-6. Gera `~/claude-profiles/MANUAL.md` no idioma da conversa (a skill passa o texto; o instalador só grava) — com a tabela conta → perfil → navegador e o dia a dia.
-7. Imprime resumo em JSON para a skill conferir.
+It does, in this order and with nothing destructive:
+1. Creates `~/claude-profiles/_bin`, copies the runtime, writes `profiles.conf`.
+2. Creates each new profile's folder; with `--seed-from`, copies `settings.json`, `CLAUDE.md`, `skills/`, `commands/`, `agents/`, `hooks/`, `statusline*` and `plugins/` from the source profile, rewriting absolute paths from the source folder to the new one inside `settings.json`. Never copies credentials, `.claude.json`, `projects/` or history.
+3. Shared memory (optional): each new profile's `projects/<home key>/memory` folder becomes a link to the default profile's (Linux symlink; Windows junction, which does not need admin). Applies only to conversations opened in the home folder, as in the original system; documented.
+4. Shell files: backup `<file>.bak-claude-multi-account-<date>`, then a block between `# BEGIN claude-multi-account` / `# END claude-multi-account` with the `source`/dot-source. If the block already exists, it is replaced.
+5. Windows: only if the skill passes `--add-to-path` (the user agreed), prepends `_bin` to the user PATH for the cmd shims; only if it passes `--set-execution-policy` (agreed), applies `RemoteSigned` at `CurrentUser`.
+6. Writes `~/claude-profiles/MANUAL.md` in the conversation's language (the skill provides the text; the installer only saves it), with the account → profile → browser table and the daily commands.
+7. Prints a JSON summary for the skill to check.
 
-Reexecução: lê `profiles.conf` atual; `--add`, `--remove <nome>` (só tira do registro; a pasta fica, a menos que `--delete-folder` com confirmação explícita), `--rename`, `--set-browser`.
+Re-running: reads the current `profiles.conf`; `--add`, `--remove <name>` (only takes it off the registry; the folder stays unless `--delete-folder` with explicit confirmation), `--rename`, `--set-browser`.
 
-### Desinstalador
+### Uninstaller
 
-Remove o bloco dos arquivos de shell e a entrada do PATH; deixa `~/claude-profiles` e `~/.claude` intactos e diz onde estão. Apagar pastas de perfis só com confirmação explícita na conversa.
+Removes the block from shell files and the PATH entry; leaves `~/claude-profiles` and `~/.claude` intact and says where they are. Deleting profile folders only with explicit confirmation in the conversation.
 
-### A conversa (SKILL.md)
+### The conversation (SKILL.md)
 
-1. Rodar o detector; dizer em 2–3 linhas o que encontrou e o que vai fazer. Se instalação manual detectada → parar e explicar. Se instalação da skill → modo gerenciar.
-2. Mostrar o e-mail da conta atual e perguntar o nome dela; perguntar quantas contas novas e o nome de cada uma (validar o formato).
-3. Navegador, conta a conta: listar navegadores e perfis detectados (nome exibido, nunca a pasta crua para o usuário); explicar por que cada conta precisa de perfil próprio; impedir repetição; se faltar perfil, orientar a criar no navegador e rodar o detector de novo; “sem navegador” é válido.
-4. Copiar skills/configurações da conta atual para as novas? (padrão sim). Memória compartilhada? (padrão não, explicar o alcance).
-5. Windows: se política de execução impede o perfil, ou se o cmd não vai enxergar o wrapper, explicar e pedir autorização para cada mudança.
-6. Mostrar o resumo do que será feito; após o “sim”, rodar o instalador.
-7. Verificar num shell novo (`bash -ic 'type claude; ccl'`, `zsh -ic ...`, `powershell -NoProfile -Command ". <runtime>; ccl"`).
-8. Passos que só o usuário faz: abrir um terminal novo; para cada conta nova, `claude <nome>` e `/login` com a conta certa; logar o claude.ai e a extensão em cada perfil de navegador com a conta correspondente; testar com `ccw <nome>`.
-9. Avisar: uma conta lê os arquivos da outra (inclusive conversas), porque é o mesmo usuário do SO.
+1. Run the detector; say in 2 or 3 lines what it found and what it will do. Manual install detected → stop and explain. Skill install → manage mode.
+2. Show the current account's e-mail and ask for its name; ask how many new accounts and the name of each (validate the format).
+3. Browser, account by account: list detected browsers and profiles (display name, never the raw folder as the label); explain why each account needs its own profile; prevent reuse; if a profile is missing, tell the user to create it in the browser and run the detector again; "no browser" is valid.
+4. Copy skills/settings from the current account into the new ones? (default yes). Shared memory? (default no, explain its reach).
+5. Windows: if the execution policy blocks the profile, or cmd will not see the wrapper, explain and ask permission for each change.
+6. Show a summary of what will be done; after a "yes", run the installer.
+7. Verify in a fresh shell (`bash -ic 'type claude; ccl'`, `zsh -ic ...`, `powershell -NoProfile -Command ". <runtime>; ccl"`).
+8. Steps only the user can do: open a new terminal; for each new account, `claude <name>` and `/login` with the right account; sign in to claude.ai and the extension in each browser profile with the matching account; test with `ccw <name>`.
+9. Warn: one account can read the other's files (conversations included), because it is the same OS user.
 
-Idioma: a skill conversa no idioma do usuário; scripts e README principal em inglês; README.pt-BR.md em português.
+Language: the skill talks in the user's language; scripts and the main README are in English; README.pt-BR.md is in Portuguese.
 
-## Testes
+## Tests
 
-- `tests/test_runtime.sh`: HOME temporário, `claude` falso no PATH que imprime `CLAUDE_CONFIG_DIR` e argumentos; cobre seleção por nome/número, padrão sem variável, `-s`, `ccp`, `ccl` com e-mails falsos, perfil inexistente. Roda em bash e zsh.
-- `tests/test_install.sh`: instalação limpa, reexecução (sem bloco duplicado, backup feito), seed com reescrita de caminho, sem cópia de credenciais, memória compartilhada, desinstalação.
-- `tests/test_detect.sh`: `Local State` falsos de Chrome/Brave.
-- Equivalentes em Pester-free PowerShell (`tests/test_runtime.ps1`, `test_install.ps1`) rodando em `pwsh` no Linux; partes exclusivas do Windows (PATH do usuário, política, shim cmd, junction) ficam sem teste automatizado e são declaradas assim.
-- zsh e pwsh obtidos sem instalar no sistema (pacote extraído / tarball no scratchpad).
+- `tests/test_runtime.sh`: temporary HOME, a fake `claude` on PATH that prints `CLAUDE_CONFIG_DIR` and its arguments; covers selection by name/number, default without the variable, `-s`, `ccp`, `ccl` with fake e-mails, unknown profile. Runs in bash and zsh.
+- `tests/test_install.sh`: clean install, re-run (no duplicate block, backup made), seed with path rewriting, no credential copy, shared memory, uninstall.
+- `tests/test_detect.sh`: fake Chrome/Brave `Local State` files.
+- PowerShell equivalents without Pester (`tests/test_runtime.ps1`, `test_install.ps1`) running in `pwsh` on Linux; Windows-only parts (user PATH, policy, cmd shim, junction) have no automated test and are declared as such.
+- zsh and pwsh obtained without installing them on the system (extracted package / tarball in a scratch folder).
 
-## Decisões após a revisão do builder (minhas, marcadas para o Francisco conferir)
+## Decisions after the builder review (mine, flagged for the author to check)
 
-- **Git Bash e WSL.** WSL é Linux para todos os efeitos (navegadores do lado Linux). Git Bash no Windows fica fora da v1: o wrapper não é instalado nele, e a skill diz isso ao usuário. Mas o Claude Code no Windows executa comandos pelo Git Bash, então o SKILL.md chama os scripts do Windows como `powershell -NoProfile -ExecutionPolicy Bypass -File <script>.ps1`.
-- **Shim do cmd.** `ccl.cmd`, `ccb.cmd`, `ccw.cmd`, `ccn.cmd` e `new-claude-profile.cmd` chamam o `.ps1`. `ccp.cmd` é batch puro (`set CLAUDE_PROFILE=%1`), porque um processo filho não consegue mudar o ambiente do cmd. `claude.cmd` só é instalado se o `claude` real estiver no PATH do usuário, onde `_bin` pode vir antes. Se estiver no PATH da máquina, o cmd fica sem `claude <perfil>` e a skill orienta a usar o PowerShell ou o `ccw`. O PATH da máquina nunca é editado.
-- **Chamadas não interativas.** No PowerShell, se a entrada está redirecionada, não foi passado perfil e nenhum perfil foi fixado, o wrapper repassa a chamada ao `claude` real sem mexer no ambiente. Assim, programas que chamam `claude` pelo PATH não caem em conta nenhuma por acidente. No bash/zsh isso não acontece porque funções só existem em shells interativos.
-- **`CLAUDE_CONFIG_DIR` já definido.** O detector informa. Se a variável aponta para uma pasta, essa pasta entra como perfil nomeado com o caminho dela, e `~/.claude` só vira perfil se tiver login. A skill mostra onde está o `export` global e, só com autorização, comenta a linha (com backup). Sem isso o seletor seria sobrescrito.
-- **Claude Desktop.** Só a aba Code, que é o Claude Code local. O chat comum roda na nuvem e não acessa o PC. O README diz isso.
-- **Nomes de perfil** não podem colidir com subcomandos do `claude` (`mcp`, `config`, `doctor`, `update`, `install`, `migrate-installer`, `setup-token`, `plugin`, `default`).
-- **Renomear** muda o nome no registro e também a pasta, se ela estiver em `~/claude-profiles` e não houver sessão aberta nela.
-- **Seed** reescreve caminhos absolutos em `settings.json` e nos `.json` de `plugins/`.
-- **PowerShell 5.1 e 7.** O bloco vai no `$PROFILE.CurrentUserAllHosts` de cada versão instalada.
+- **Git Bash and WSL.** WSL is Linux in every respect (Linux-side browsers). Git Bash on Windows is out of v1: the wrapper is not installed there and the skill says so. But Claude Code on Windows runs commands through Git Bash, so SKILL.md calls the Windows scripts as `powershell -NoProfile -ExecutionPolicy Bypass -File <script>.ps1`.
+- **cmd shims.** `ccl.cmd`, `ccb.cmd`, `ccw.cmd`, `ccn.cmd` and `new-claude-profile.cmd` call the `.ps1`. `ccp.cmd` is plain batch (`set CLAUDE_PROFILE=%1`), because a child process cannot change cmd's environment. `claude.cmd` is installed only if the real `claude` is on the user PATH, where `_bin` can come first. If it is on the machine PATH, cmd gets no `claude <profile>` and the skill points to PowerShell or `ccw`. The machine PATH is never edited.
+- **Non-interactive calls.** In PowerShell, if input is redirected, no profile was passed and none is pinned, the wrapper passes the call to the real `claude` without touching the environment, so programs that call `claude` through PATH do not land in an account by accident. In bash/zsh this cannot happen because functions only exist in interactive shells.
+- **`CLAUDE_CONFIG_DIR` already set.** The detector reports it. If the variable points to a folder, that folder becomes a named profile with its own path, and `~/.claude` becomes a profile only if it holds a login. The skill shows where the global `export` is and, only with permission, comments the line out (with a backup). Otherwise it would override the picker.
+- **Claude Desktop.** Only the Code tab, which is local Claude Code. The regular chat runs in the cloud and cannot reach the PC. The README says so.
+- **Profile names** cannot collide with `claude` subcommands (`mcp`, `config`, `doctor`, `update`, `install`, `migrate-installer`, `setup-token`, `plugin`, `default`).
+- **Rename** changes the name in the registry and also the folder, if it lives in `~/claude-profiles` and no session is open in it.
+- **Seed** rewrites absolute paths in `settings.json` and in the `.json` files under `plugins/`.
+- **PowerShell 5.1 and 7.** The block goes into `$PROFILE.CurrentUserAllHosts` of each installed version.
 
-## Fica para quem constrói
+## Left to the builder
 
-Formato exato do JSON do detector e da saída do instalador; texto do SKILL.md; detalhes de localização dos executáveis de navegador no Windows; nome do repositório no GitHub (publicar só com autorização do Francisco).
+Exact JSON format of the detector and installer output; the text of SKILL.md; details of locating browser executables on Windows; the GitHub repository name (publish only with the author's approval).

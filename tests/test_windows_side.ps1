@@ -55,21 +55,21 @@ function Invoke-Script($h, [string]$script, [string[]]$scriptArgs) {
 $h = New-FakeHome
 @"
 # name|config_dir|browser|browser_profile_dir
-pessoal|default|brave|Default
-trabalho|~/claude-profiles/trabalho|brave|Profile 1
-semnav|~/claude-profiles/semnav||
+personal|default|brave|Default
+work|~/claude-profiles/work|brave|Profile 1
+nobrowser|~/claude-profiles/nobrowser||
 "@ | Set-Content "$h/claude-profiles/profiles.conf"
-New-Item -ItemType Directory -Force "$h/claude-profiles/trabalho", "$h/.claude" | Out-Null
-$W = "$h/claude-profiles/trabalho"
+New-Item -ItemType Directory -Force "$h/claude-profiles/work", "$h/.claude" | Out-Null
+$W = "$h/claude-profiles/work"
 
-Check 'name selects dir' "DIR=$W ARGS=-p oi" (Invoke-In $h 'claude trabalho -p oi')
+Check 'name selects dir' "DIR=$W ARGS=-p hi" (Invoke-In $h 'claude work -p hi')
 Check 'default unsets CLAUDE_CONFIG_DIR' 'DIR=unset ARGS=x' (Invoke-In $h 'claude 1 x' @{ CLAUDE_CONFIG_DIR = '/elsewhere' })
-Check '-s expands' 'ARGS=--dangerously-skip-permissions' (Invoke-In $h 'claude trabalho -s')
-Check 'unknown word is an argument (passthrough)' 'ARGS=naoexiste' (Invoke-In $h 'claude naoexiste')
-'trabalho' | Set-Content "$h/claude-profiles/.last-profile"
+Check '-s expands' 'ARGS=--dangerously-skip-permissions' (Invoke-In $h 'claude work -s')
+Check 'unknown word is an argument (passthrough)' 'ARGS=nosuchprofile' (Invoke-In $h 'claude nosuchprofile')
+'work' | Set-Content "$h/claude-profiles/.last-profile"
 Check 'non-interactive, no profile: passthrough with env untouched' 'DIR=unset ARGS=mcp list' (Invoke-In $h 'claude mcp list')
-Check 'ccp pins profile' "DIR=$W ARGS=" (Invoke-In $h 'ccp trabalho | Out-Null; claude')
-Check 'env restored after claude' 'AFTER=none' (Invoke-In $h 'claude trabalho | Out-Null; "AFTER=$(if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { ''none'' })"')
+Check 'ccp pins profile' "DIR=$W ARGS=" (Invoke-In $h 'ccp work | Out-Null; claude')
+Check 'env restored after claude' 'AFTER=none' (Invoke-In $h 'claude work | Out-Null; "AFTER=$(if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { ''none'' })"')
 
 '{"oauthAccount": {"emailAddress": "home@x.com"}}' | Set-Content "$h/.claude.json"
 '{}' | Set-Content "$h/.claude/.credentials.json"
@@ -80,19 +80,19 @@ Check 'ccl default email' 'home@x.com' $out
 Check 'ccl work email' 'work@x.com' $out
 Check 'ccl not logged in' '(not logged in)' $out
 
-$out = Invoke-In $h 'ccb trabalho; Start-Sleep -Milliseconds 800; Get-Content "$HOME/browser-args"'
+$out = Invoke-In $h 'ccb work; Start-Sleep -Milliseconds 800; Get-Content "$HOME/browser-args"'
 Check 'ccb keeps profile dir with space intact' '--profile-directory=Profile 1' $out
 Check 'ccb opens claude.ai' 'https://claude.ai/' $out
-Check '-- survives the PowerShell function' 'ARGS=mcp add x -- npx -y pkg' (Invoke-In $h 'claude trabalho mcp add x -- npx -y pkg')
-Check '-s after a subcommand is left alone' 'ARGS=mcp add -s user x' (Invoke-In $h 'claude trabalho mcp add -s user x')
-Check '-s after -- is left alone' 'ARGS=-p x -- -s' (Invoke-In $h 'claude trabalho -p x -- -s')
-Check 'ccb without browser fails' 'no browser profile linked' (Invoke-In $h 'ccb semnav')
+Check '-- survives the PowerShell function' 'ARGS=mcp add x -- npx -y pkg' (Invoke-In $h 'claude work mcp add x -- npx -y pkg')
+Check '-s after a subcommand is left alone' 'ARGS=mcp add -s user x' (Invoke-In $h 'claude work mcp add -s user x')
+Check '-s after -- is left alone' 'ARGS=-p x -- -s' (Invoke-In $h 'claude work -p x -- -s')
+Check 'ccb without browser fails' 'no browser profile linked' (Invoke-In $h 'ccb nobrowser')
 
 # ---------------------------------------------------------------- detect
 $d = New-FakeHome
 Remove-Item "$d/claude-profiles" -Recurse
 New-Item -ItemType Directory -Force "$d/.config/BraveSoftware/Brave-Browser", "$d/.claude" | Out-Null
-'{"profile":{"info_cache":{"Default":{"name":"Francisco"},"Profile 1":{"name":"Work"}}}}' | Set-Content "$d/.config/BraveSoftware/Brave-Browser/Local State"
+'{"profile":{"info_cache":{"Default":{"name":"Alice"},"Profile 1":{"name":"Work"}}}}' | Set-Content "$d/.config/BraveSoftware/Brave-Browser/Local State"
 '{"oauthAccount": {"emailAddress": "home@x.com"}}' | Set-Content "$d/.claude.json"
 '{}' | Set-Content "$d/.claude/.credentials.json"
 $j = Invoke-Script $d 'detect.ps1' @() | ConvertFrom-Json
@@ -108,19 +108,19 @@ New-Item -ItemType Directory -Force "$i/.claude/skills/s", "$i/.claude/projects/
 "{`"statusLine`": {`"command`": `"node $i/.claude/statusline.mjs`"}, `"x`": `"$i/.claude.json`"}" | Set-Content "$i/.claude/settings.json"
 'skill' | Set-Content "$i/.claude/skills/s/SKILL.md"
 'secret' | Set-Content "$i/.claude/.credentials.json"
-$profilesArg = 'pessoal|default|brave|Default;trabalho|new|brave|Profile 1'
-$out = Invoke-Script $i 'install.ps1' @('-Profiles', $profilesArg, '-SeedFrom', 'pessoal')
+$profilesArg = 'personal|default|brave|Default;work|new|brave|Profile 1'
+$out = Invoke-Script $i 'install.ps1' @('-Profiles', $profilesArg, '-SeedFrom', 'personal')
 Check 'install ok' '"ok":true' $out
 $conf = Get-Content "$i/claude-profiles/profiles.conf" -Raw
-Check 'conf new line' 'trabalho|~/claude-profiles/trabalho|brave|Profile 1' $conf
-$IW = "$i/claude-profiles/trabalho"
+Check 'conf new line' 'work|~/claude-profiles/work|brave|Profile 1' $conf
+$IW = "$i/claude-profiles/work"
 Check 'settings rewritten' "node $IW/statusline.mjs" (Get-Content "$IW/settings.json" -Raw)
 Check '.claude.json neighbour untouched' "$i/.claude.json" (Get-Content "$IW/settings.json" -Raw)
 Check 'skill seeded' 'skill' (Get-Content "$IW/skills/s/SKILL.md" -Raw)
 Check 'no credentials copied' 'absent' $(if (Test-Path "$IW/.credentials.json") { 'present' } else { 'absent' })
 Check 'runtime copied' 'yes' $(if ((Test-Path "$i/claude-profiles/_bin/claude-profiles.ps1") -and (Test-Path "$i/claude-profiles/_bin/cma-entry.ps1")) { 'yes' } else { 'no' })
 $psprof = "$i/.config/powershell/profile.ps1"
-$out = Invoke-Script $i 'install.ps1' @('-Profiles', $profilesArg, '-SeedFrom', 'pessoal')
+$out = Invoke-Script $i 'install.ps1' @('-Profiles', $profilesArg, '-SeedFrom', 'personal')
 Check 'rerun ok' '"ok":true' $out
 Check 'one block after rerun' '1' ((Select-String -Path $psprof -Pattern '# BEGIN claude-multi-account').Count)
 Check 'rerun same conf' $conf (Get-Content "$i/claude-profiles/profiles.conf" -Raw)
@@ -134,21 +134,21 @@ CheckNot 'remove drops line' 'extra|' (Get-Content "$i/claude-profiles/profiles.
 # rename a profile registered with an absolute path
 Invoke-Script $i 'install.ps1' @('-Add', "abs|$i/claude-profiles/abs||") | Out-Null
 'marker' | Set-Content "$i/claude-profiles/abs/marker"
-$out = Invoke-Script $i 'install.ps1' @('-Rename', 'abs=novo')
+$out = Invoke-Script $i 'install.ps1' @('-Rename', 'abs=renamed')
 Check 'rename abs ok' '"ok":true' $out
-Check 'rename abs updates line' 'novo|~/claude-profiles/novo||' (Get-Content "$i/claude-profiles/profiles.conf" -Raw)
-Check 'rename abs keeps data' 'marker' (Get-Content "$i/claude-profiles/novo/marker" -Raw)
+Check 'rename abs updates line' 'renamed|~/claude-profiles/renamed||' (Get-Content "$i/claude-profiles/profiles.conf" -Raw)
+Check 'rename abs keeps data' 'marker' (Get-Content "$i/claude-profiles/renamed/marker" -Raw)
 Check 'rename abs no recreated folder' 'absent' $(if (Test-Path "$i/claude-profiles/abs") { 'present' } else { 'absent' })
-Invoke-Script $i 'install.ps1' @('-Remove', 'novo') | Out-Null
+Invoke-Script $i 'install.ps1' @('-Remove', 'renamed') | Out-Null
 
 # rename the shared-memory source: links follow it
 $key = $i -replace '[^A-Za-z0-9]', '-'
-Invoke-Script $i 'install.ps1' @('-Add', 'fonte|new||') | Out-Null
-Invoke-Script $i 'install.ps1' @('-Add', 'leitor|new||', '-SharedMemory', 'fonte') | Out-Null
-Invoke-Script $i 'install.ps1' @('-Rename', 'fonte=origem') | Out-Null
-Check 'relinked after source rename' "$i/claude-profiles/origem/projects/$key/memory" ((Get-Item "$i/claude-profiles/leitor/projects/$key/memory" -Force).Target)
-Invoke-Script $i 'install.ps1' @('-Remove', 'leitor') | Out-Null
-Invoke-Script $i 'install.ps1' @('-Remove', 'origem') | Out-Null
+Invoke-Script $i 'install.ps1' @('-Add', 'source|new||') | Out-Null
+Invoke-Script $i 'install.ps1' @('-Add', 'reader|new||', '-SharedMemory', 'source') | Out-Null
+Invoke-Script $i 'install.ps1' @('-Rename', 'source=origin') | Out-Null
+Check 'relinked after source rename' "$i/claude-profiles/origin/projects/$key/memory" ((Get-Item "$i/claude-profiles/reader/projects/$key/memory" -Force).Target)
+Invoke-Script $i 'install.ps1' @('-Remove', 'reader') | Out-Null
+Invoke-Script $i 'install.ps1' @('-Remove', 'origin') | Out-Null
 
 # a UTF-16 profile with non-ASCII text keeps its encoding
 $u = New-FakeHome
@@ -173,7 +173,7 @@ $b = New-FakeHome
 Remove-Item "$b/claude-profiles" -Recurse
 New-Item -ItemType Directory -Force "$b/.claude" | Out-Null
 $savedHome = $env:HOME; $env:HOME = $b
-bash (Join-Path $Scripts 'install.sh') --profile 'pessoal|default|brave|Default' --profile 'trabalho|new|brave|Profile 1' --shells bash | Out-Null
+bash (Join-Path $Scripts 'install.sh') --profile 'personal|default|brave|Default' --profile 'work|new|brave|Profile 1' --shells bash | Out-Null
 $env:HOME = $savedHome
 Check 'conf parity with install.sh' 'same' $(if ((Get-Content "$b/claude-profiles/profiles.conf" -Raw) -ceq $conf) { 'same' } else { 'different' })
 

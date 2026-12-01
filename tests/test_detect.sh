@@ -6,9 +6,9 @@ q() { printf '%s' "$1" | python3 -c "import json,sys; d=json.load(sys.stdin); pr
 
 new_home; rmdir "$T_HOME/claude-profiles"
 mkdir -p "$T_HOME/.config/BraveSoftware/Brave-Browser" "$T_HOME/.config/google-chrome" "$T_HOME/.claude"
-printf '{"profile":{"info_cache":{"Default":{"name":"Francisco"},"Profile 1":{"name":"Work \\"main\\""}}}}' \
+printf '{"profile":{"info_cache":{"Default":{"name":"Alice"},"Profile 1":{"name":"Work \\"main\\""}}}}' \
     > "$T_HOME/.config/BraveSoftware/Brave-Browser/Local State"
-printf '{"profile":{"info_cache":{"Default":{"name":"Pessoa"}}}}' > "$T_HOME/.config/google-chrome/Local State"
+printf '{"profile":{"info_cache":{"Default":{"name":"Bob"}}}}' > "$T_HOME/.config/google-chrome/Local State"
 printf '{"oauthAccount": {"emailAddress": "home@x.com"}}' > "$T_HOME/.claude.json"
 printf '{}' > "$T_HOME/.claude/.credentials.json"
 touch "$T_HOME/.bashrc"
