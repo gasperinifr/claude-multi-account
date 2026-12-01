@@ -58,6 +58,6 @@ Ask Claude to *"uninstall the multi-account setup"*. It removes the shell block 
 
 ## Development
 
-`bash tests/run_all.sh` runs everything (needs `zsh` and `pwsh`, or `ZSH_BIN` / `PWSH_BIN` pointing at them). Design and plan in `docs/superpowers/`.
+`bash tests/run_all.sh` runs everything (needs `zsh` and `pwsh`, or `ZSH_BIN` / `PWSH_BIN` pointing at them). Skill evaluation scenarios in `evals/`. Design and plan in `docs/superpowers/`.
 
 MIT license.

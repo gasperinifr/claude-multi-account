@@ -58,6 +58,6 @@ Peça ao Claude: *"desinstala a configuração de várias contas"*. Ele remove o
 
 ## Desenvolvimento
 
-`bash tests/run_all.sh` roda tudo (precisa de `zsh` e `pwsh`, ou `ZSH_BIN` / `PWSH_BIN` apontando para eles). Design e plano em `docs/superpowers/`.
+`bash tests/run_all.sh` roda tudo (precisa de `zsh` e `pwsh`, ou `ZSH_BIN` / `PWSH_BIN` apontando para eles). Cenários de avaliação da skill em `evals/`. Design e plano em `docs/superpowers/`.
 
 Licença MIT.
