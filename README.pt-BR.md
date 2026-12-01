@@ -2,7 +2,7 @@
 
 Use várias contas Claude no mesmo computador ao mesmo tempo (por exemplo, trabalho e pessoal), sem precisar sair e entrar de novo. Uma skill do Claude Code conduz a configuração e faz o trabalho nos arquivos com scripts testados.
 
-[Read in English](README.md)
+[English](README.md) · [Español](README.es.md)
 
 ## O que você ganha
 

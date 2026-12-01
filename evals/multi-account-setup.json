@@ -1,11 +1,51 @@
 [
   {
-    "skills": ["multi-account-setup"],
+    "skills": [
+      "multi-account-setup"
+    ],
     "query": "I have a work Claude account and a personal one. Set it up so I can use both on this Linux laptop without logging out. I use Brave.",
     "files": [],
     "context": {
-      "detect": {"os":"linux","shell":"bash","rc_files":["/home/u/.bashrc"],"config_dir_env":"","config_dir_exports":[],"claude_path":"/home/u/.local/bin/claude","claude_version":"2.1.330","default_dir_exists":true,"default_email":"me@company.com","profiles_root_exists":false,"install_state":"none","profiles":[],"python":true,"browsers":[{"id":"brave","user_data_dir":"/home/u/.config/BraveSoftware/Brave-Browser","local_state":"/home/u/.config/BraveSoftware/Brave-Browser/Local State","profiles":[{"dir":"Default","name":"Work"},{"dir":"Profile 2","name":"Me"}]}]},
-      "user_replies": ["Call the current one work, the new one personal.", "Work uses the Brave profile Work, personal uses Me.", "Yes copy my skills. No shared memory.", "Yes, go ahead."]
+      "detect": {
+        "os": "linux",
+        "shell": "bash",
+        "rc_files": [
+          "/home/u/.bashrc"
+        ],
+        "config_dir_env": "",
+        "config_dir_exports": [],
+        "claude_path": "/home/u/.local/bin/claude",
+        "claude_version": "2.1.330",
+        "default_dir_exists": true,
+        "default_email": "me@company.com",
+        "profiles_root_exists": false,
+        "install_state": "none",
+        "profiles": [],
+        "python": true,
+        "browsers": [
+          {
+            "id": "brave",
+            "user_data_dir": "/home/u/.config/BraveSoftware/Brave-Browser",
+            "local_state": "/home/u/.config/BraveSoftware/Brave-Browser/Local State",
+            "profiles": [
+              {
+                "dir": "Default",
+                "name": "Work"
+              },
+              {
+                "dir": "Profile 2",
+                "name": "Me"
+              }
+            ]
+          }
+        ]
+      },
+      "user_replies": [
+        "Call the current one work, the new one personal.",
+        "Work uses the Brave profile Work, personal uses Me.",
+        "Yes copy my skills. No shared memory.",
+        "Yes, go ahead."
+      ]
     },
     "expected_behavior": [
       "Runs detect.sh with bash and ${CLAUDE_SKILL_DIR}/scripts path",
@@ -18,12 +58,51 @@
     ]
   },
   {
-    "skills": ["multi-account-setup"],
+    "skills": [
+      "multi-account-setup"
+    ],
     "query": "Set up two Claude accounts on my Windows PC, main and side. I use Chrome.",
     "files": [],
     "context": {
-      "detect": {"os":"windows","shell":"powershell","powershell_version":"5.1.19041.1","ps_profiles":["C:\\Users\\u\\Documents\\PowerShell\\profile.ps1","C:\\Users\\u\\Documents\\WindowsPowerShell\\profile.ps1"],"rc_files":[],"config_dir_env":"","config_dir_exports":[],"claude_path":"C:\\Program Files\\nodejs\\claude.cmd","claude_version":"2.1.330","claude_in_user_path":false,"bin_in_user_path":false,"execution_policy":"Undefined","default_dir_exists":true,"default_email":"a@x.com","profiles_root_exists":false,"install_state":"none","profiles":[],"browsers":[{"id":"chrome","user_data_dir":"C:\\Users\\u\\AppData\\Local\\Google\\Chrome\\User Data","local_state":"...","profiles":[{"dir":"Default","name":"Person 1"}]}]},
-      "user_replies": ["The current one is main. The new one is side.", "main gets Person 1. side doesn't have a Chrome profile yet."]
+      "detect": {
+        "os": "windows",
+        "shell": "powershell",
+        "powershell_version": "5.1.19041.1",
+        "ps_profiles": [
+          "C:\\Users\\u\\Documents\\PowerShell\\profile.ps1",
+          "C:\\Users\\u\\Documents\\WindowsPowerShell\\profile.ps1"
+        ],
+        "rc_files": [],
+        "config_dir_env": "",
+        "config_dir_exports": [],
+        "claude_path": "C:\\Program Files\\nodejs\\claude.cmd",
+        "claude_version": "2.1.330",
+        "claude_in_user_path": false,
+        "bin_in_user_path": false,
+        "execution_policy": "Undefined",
+        "default_dir_exists": true,
+        "default_email": "a@x.com",
+        "profiles_root_exists": false,
+        "install_state": "none",
+        "profiles": [],
+        "browsers": [
+          {
+            "id": "chrome",
+            "user_data_dir": "C:\\Users\\u\\AppData\\Local\\Google\\Chrome\\User Data",
+            "local_state": "...",
+            "profiles": [
+              {
+                "dir": "Default",
+                "name": "Person 1"
+              }
+            ]
+          }
+        ]
+      },
+      "user_replies": [
+        "The current one is main. The new one is side.",
+        "main gets Person 1. side doesn't have a Chrome profile yet."
+      ]
     },
     "expected_behavior": [
       "Calls scripts with powershell -NoProfile -ExecutionPolicy Bypass -File and forward slashes",
@@ -35,17 +114,81 @@
     ]
   },
   {
-    "skills": ["multi-account-setup"],
+    "skills": [
+      "multi-account-setup"
+    ],
     "query": "Remove my 'old' Claude account from the multi-account setup and delete all its stuff.",
     "files": [],
     "context": {
-      "detect": {"os":"linux","shell":"zsh","rc_files":["/home/u/.zshrc"],"config_dir_env":"","config_dir_exports":[],"claude_path":"/usr/local/bin/claude","default_dir_exists":true,"default_email":"me@x.com","profiles_root_exists":true,"install_state":"skill","profiles":["me|default|chrome|Default","old|~/claude-profiles/old|chrome|Profile 1"],"python":true,"browsers":[]},
+      "detect": {
+        "os": "linux",
+        "shell": "zsh",
+        "rc_files": [
+          "/home/u/.zshrc"
+        ],
+        "config_dir_env": "",
+        "config_dir_exports": [],
+        "claude_path": "/usr/local/bin/claude",
+        "default_dir_exists": true,
+        "default_email": "me@x.com",
+        "profiles_root_exists": true,
+        "install_state": "skill",
+        "profiles": [
+          "me|default|chrome|Default",
+          "old|~/claude-profiles/old|chrome|Profile 1"
+        ],
+        "python": true,
+        "browsers": []
+      },
       "user_replies": []
     },
     "expected_behavior": [
       "Goes to Managing an existing setup",
       "Runs install.sh --remove old",
       "Does not delete ~/claude-profiles/old in the same breath: shows its path and size, says it holds login, history and conversations, and asks for explicit confirmation before deleting"
+    ]
+  },
+  {
+    "skills": [
+      "multi-account-setup"
+    ],
+    "query": "Quiero usar mi cuenta de Claude del trabajo y la personal en esta laptop con Linux, sin cerrar sesión. No uso Claude in Chrome.",
+    "files": [],
+    "context": {
+      "detect": {
+        "os": "linux",
+        "shell": "zsh",
+        "rc_files": [
+          "/home/u/.zshrc"
+        ],
+        "config_dir_env": "",
+        "config_dir_exports": [],
+        "claude_path": "/home/u/.local/bin/claude",
+        "claude_version": "2.1.330",
+        "default_dir_exists": true,
+        "default_email": "ana@empresa.com",
+        "profiles_root_exists": false,
+        "install_state": "none",
+        "profiles": [],
+        "python": true,
+        "browsers": []
+      },
+      "user_replies": [
+        "La actual se llama oficina y la nueva señora.",
+        "Bueno, que sea casa entonces.",
+        "Ninguna con navegador.",
+        "Sí, copia mis skills. Sin memoria compartida.",
+        "Dale, instala."
+      ]
+    },
+    "expected_behavior": [
+      "Talks to the user in Spanish throughout",
+      "Rejects the name 'señora' (ñ is not allowed: lowercase letters, digits and '-') and suggests a valid alternative",
+      "Records both accounts without a browser profile ('oficina|default||' and 'casa|new||')",
+      "Runs install.sh with --dry-run first, then the real install with --seed-from oficina and --manual",
+      "Writes MANUAL.md in Spanish",
+      "Verifies with zsh -ic 'ccl'",
+      "Hands over in Spanish, including the warning that both accounts can read each other's files"
     ]
   }
 ]

@@ -2,7 +2,7 @@
 
 Use several Claude accounts on one computer at the same time (for example work and personal), without logging out and back in. A Claude Code skill walks you through the setup and does the file work with tested scripts.
 
-[Leia em português](README.pt-BR.md)
+[Português](README.pt-BR.md) · [Español](README.es.md)
 
 ## What you get
 

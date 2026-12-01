@@ -56,13 +56,15 @@ If `config_dir_env` is set or `config_dir_exports` is not empty, the user alread
 1. Show the account found in `~/.claude` (`default_email`) and ask what to call it.
 2. Ask how many more accounts and a name for each.
 
-Names: lowercase letters, digits and `-`, up to 24 characters, and not a `claude` subcommand (`mcp`, `config`, `update`, `doctor`, `plugin`...). Suggest short names like `work` and `personal`. Done when every account has a valid, unique name.
+Names: lowercase letters, digits and `-`, up to 24 characters, and not a `claude` subcommand (`mcp`, `config`, `update`, `doctor`, `plugin`...). Suggest short names like `work` and `personal`. When a name breaks a rule, say which one and offer a valid spelling (accents and `ñ` dropped: `señora` → `senora`). Done when every account has a valid, unique name. Below, *current account* means the one in `~/.claude`.
 
 ### 3. Link browser profiles
 
 Claude in Chrome keeps one login per browser profile, and the Claude Code session and the extension must be on the same account. So each account that will use the browser needs its own browser profile; different browser profiles of the same browser are enough.
 
 For each account, list the browser profiles from `detect` by their display `name` (the folder in `dir` goes into the flags, not into the conversation) and ask which one, or none. Two accounts MUST NOT share a browser profile; the installer rejects it too. If they need a new browser profile: tell them to create it in the browser (profile menu > Add), sign in to claude.ai there with the matching account, then run `detect` again. If `profiles` is `null` for a browser, read its `local_state` file yourself: in `profile.info_cache`, the keys are folders and `.name` is the display name.
+
+An account without a browser profile leaves both fields empty (`home|new||`). If `detect` found no browser, say so, skip the question, and give every account "none".
 
 Done when every account has a browser profile or an explicit "none".
 
@@ -116,7 +118,7 @@ Tell the user what only they can do, in order:
 1. After this session, open a new terminal (the commands load when a terminal starts). On Windows: PowerShell or cmd, since Git Bash gets no commands.
 2. For each new account: `claude <name>`, then `/login` with that account. The current account keeps its login.
 3. For each linked browser profile: sign in to claude.ai and to the Claude in Chrome extension with the matching account.
-4. Test with `ccw <name>`: it opens that account's browser profile and Claude Code together.
+4. Test with `ccw <name>` for an account with a browser profile (it opens that browser profile and Claude Code together), or with `claude <name>` when no account has one.
 5. Their manual is `~/claude-profiles/MANUAL.md`; `ccl` shows which login each account has.
 
 Then tell them plainly: all accounts live under the same computer user, so a session in one account can read the other account's files, conversations included. That is also what lets one account read, continue or fork the other's conversation (`claude --resume <id> --fork-session`). Real separation needs one OS user per account.
