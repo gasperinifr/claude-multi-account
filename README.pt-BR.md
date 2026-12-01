@@ -21,6 +21,7 @@ Use várias contas Claude no mesmo computador ao mesmo tempo (por exemplo, traba
 | `new-claude-profile nome` | adiciona outra conta depois |
 
 - Opcional: um perfil de navegador (Chrome, Brave, Edge ou Chromium) para cada conta, para que a extensão Claude in Chrome e a sessão do Claude Code fiquem sempre na mesma conta.
+- **Contas que trabalham juntas.** Cada conta enxerga as conversas das outras, então você pode abrir um chat numa conta e pedir para o Claude retomar, continuar ou fazer um fork de uma conversa começada em outra. Ajuda muito em projetos grandes, divididos em vários chats e contas. Opcionalmente, todas as contas também podem compartilhar as mesmas notas de memória.
 
 A conta que você já usa continua onde está (`~/.claude`). Nada se perde.
 
@@ -28,10 +29,11 @@ A conta que você já usa continua onde está (`~/.claude`). Nada se perde.
 
 O Claude Code ainda não troca de conta sozinho. O caminho comum é apontar `CLAUDE_CONFIG_DIR` para uma pasta diferente em cada conta, e já existem boas ferramentas da comunidade feitas em cima disso, como o [ai-profile-switch](https://github.com/ftery0/ai-profile-switch) (antigo claude-account-switch) e o [aisw](https://github.com/burakdede/aisw). Se você só precisa trocar de login no terminal, elas atendem bem.
 
-Duas coisas diferenciam este projeto (em dezembro de 2026):
+Três coisas diferenciam este projeto (em dezembro de 2026):
 
 - **Cada conta tem o próprio navegador.** A configuração liga cada conta a um perfil do navegador, e `ccw trabalho` abre esse navegador e o Claude Code com `--chrome` juntos. O Claude in Chrome guarda só um login por perfil do navegador, então sem isso a extensão e o terminal acabam facilmente em contas diferentes. As ferramentas acima não cuidam da parte do navegador.
 - **O próprio Claude faz a configuração com você.** É uma skill do Claude Code, instalada com `/plugin`: você pede com suas palavras, o Claude pergunta os nomes e os perfis do navegador, mostra exatamente o que vai mudar e só então roda os scripts testados. Sem instalar outro runtime e sem decorar opções.
+- **As conversas passam de uma conta para outra.** O ai-profile-switch mantém o histórico separado por perfil, de propósito. Aqui uma conta pode continuar o trabalho da outra, então trocar de conta no meio de um projeto não significa recomeçar do zero.
 
 ## Instalar
 
@@ -63,7 +65,7 @@ Peça ao Claude: *"desinstala a configuração de várias contas"*. Ele remove o
 - Linux (bash, zsh, inclusive WSL) e Windows (PowerShell, cmd). macOS, fish e Git Bash ainda não.
 - Os scripts do Windows foram testados com PowerShell 7 no Linux; as partes exclusivas do Windows (PATH do usuário, política de execução, atalhos do cmd, junções de pasta) **ainda não foram testadas num Windows de verdade**.
 - Claude Desktop: só a aba Code roda a skill, e os comandos são de terminal. O chat comum roda na nuvem e não acessa o seu computador.
-- Todas as contas ficam no mesmo usuário do sistema, então uma conta consegue ler os arquivos da outra, inclusive as conversas. Isso é útil (uma conta pode continuar ou fazer um fork da conversa da outra), mas não é isolamento. Para separar de verdade, use um usuário do sistema para cada conta.
+- O compartilhamento de conversas vem de todas as contas ficarem no mesmo usuário do sistema, então não é isolamento: cada conta consegue ler os arquivos das outras. Se isso importa (por exemplo, dados de clientes na conta do trabalho), use um usuário do sistema para cada conta.
 
 ## Desenvolvimento
 

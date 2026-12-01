@@ -21,6 +21,7 @@ Use several Claude accounts on one computer at the same time (for example work a
 | `new-claude-profile name` | add another account later |
 
 - Optionally, one browser profile (Chrome, Brave, Edge or Chromium) per account, so the Claude in Chrome extension and the Claude Code session are always on the same account.
+- **Accounts that work together.** Every account can see the others' conversations, so you can open a chat in one account and ask Claude to pick up, continue or fork a conversation started in another. Handy for big projects spread over several chats and accounts. Optionally, all accounts can also share the same memory notes.
 
 The account you already use stays where it is (`~/.claude`). Nothing is lost.
 
@@ -28,10 +29,11 @@ The account you already use stays where it is (`~/.claude`). Nothing is lost.
 
 Claude Code does not switch accounts on its own yet. The usual route is pointing `CLAUDE_CONFIG_DIR` at a different folder per account, and there are good community tools built on that, such as [ai-profile-switch](https://github.com/ftery0/ai-profile-switch) (formerly claude-account-switch) and [aisw](https://github.com/burakdede/aisw). If you only need to switch logins in the terminal, they are a fine choice.
 
-Two things set this project apart (as of December 2026):
+Three things set this project apart (as of December 2026):
 
 - **Each account gets its own browser.** The setup pairs every account with a browser profile, and `ccw work` opens that browser and Claude Code with `--chrome` together. Claude in Chrome keeps only one login per browser profile, so without this the extension and the terminal easily end up on different accounts. The tools above do not handle the browser side.
 - **Claude does the setup with you.** It is a Claude Code skill, installed with `/plugin`: you ask in plain words, Claude asks for names and browser profiles, shows exactly what will change, and only then runs the tested scripts. No extra runtime to install and no flags to learn.
+- **Conversations carry over between accounts.** ai-profile-switch keeps history separate per profile by design. Here one account can continue another's work, so switching accounts mid-project does not mean starting over.
 
 ## Install
 
@@ -63,7 +65,7 @@ Ask Claude to *"uninstall the multi-account setup"*. It removes the shell block 
 - Linux (bash, zsh, including WSL) and Windows (PowerShell, cmd). macOS, fish and Git Bash are not supported yet.
 - The Windows scripts are tested with PowerShell 7 on Linux; the Windows-only parts (user PATH, execution policy, cmd shims, folder junctions) have **not yet been tested on a real Windows machine**. Reports welcome.
 - Claude Desktop: only its Code tab can run the skill, and the commands are for the terminal. The regular chat runs in the cloud and cannot touch your computer.
-- All accounts live under the same OS user, so one account can read the other's files, conversations included. Handy (one account can continue or fork the other's conversation), but it is not isolation. For real separation use one OS user per account.
+- Sharing conversations comes from all accounts living under the same OS user, so it is not isolation: each account can read the others' files. If that matters (for example, client data in the work account), use one OS user per account.
 
 ## Development
 
