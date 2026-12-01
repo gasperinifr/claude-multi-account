@@ -24,6 +24,15 @@ Usa varias cuentas de Claude en la misma computadora al mismo tiempo (por ejempl
 
 La cuenta que ya usas se queda donde está (`~/.claude`). No se pierde nada.
 
+## Otras opciones
+
+Claude Code todavía no cambia de cuenta por sí solo. El camino habitual es apuntar `CLAUDE_CONFIG_DIR` a una carpeta distinta para cada cuenta, y ya hay buenas herramientas de la comunidad hechas sobre eso, como [ai-profile-switch](https://github.com/ftery0/ai-profile-switch) (antes claude-account-switch) y [aisw](https://github.com/burakdede/aisw). Si solo necesitas cambiar de sesión en la terminal, cumplen bien.
+
+Dos cosas distinguen a este proyecto (a diciembre de 2026):
+
+- **Cada cuenta tiene su propio navegador.** La configuración vincula cada cuenta a un perfil del navegador, y `ccw trabajo` abre ese navegador y Claude Code con `--chrome` a la vez. Claude in Chrome solo guarda un inicio de sesión por perfil del navegador, así que sin esto la extensión y la terminal terminan fácilmente en cuentas distintas. Las herramientas de arriba no se ocupan del lado del navegador.
+- **El propio Claude hace la configuración contigo.** Es una skill de Claude Code, instalada con `/plugin`: lo pides con tus palabras, Claude pregunta los nombres y los perfiles del navegador, muestra exactamente lo que va a cambiar y solo entonces ejecuta los scripts probados. Sin instalar otro runtime y sin memorizar opciones.
+
 ## Instalar
 
 En Claude Code (en la terminal o en la pestaña **Code** de la app Claude Desktop), con la sesión iniciada en la cuenta que ya usas:

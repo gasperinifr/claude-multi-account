@@ -24,6 +24,15 @@ Use several Claude accounts on one computer at the same time (for example work a
 
 The account you already use stays where it is (`~/.claude`). Nothing is lost.
 
+## Other options
+
+Claude Code does not switch accounts on its own yet. The usual route is pointing `CLAUDE_CONFIG_DIR` at a different folder per account, and there are good community tools built on that, such as [ai-profile-switch](https://github.com/ftery0/ai-profile-switch) (formerly claude-account-switch) and [aisw](https://github.com/burakdede/aisw). If you only need to switch logins in the terminal, they are a fine choice.
+
+Two things set this project apart (as of December 2026):
+
+- **Each account gets its own browser.** The setup pairs every account with a browser profile, and `ccw work` opens that browser and Claude Code with `--chrome` together. Claude in Chrome keeps only one login per browser profile, so without this the extension and the terminal easily end up on different accounts. The tools above do not handle the browser side.
+- **Claude does the setup with you.** It is a Claude Code skill, installed with `/plugin`: you ask in plain words, Claude asks for names and browser profiles, shows exactly what will change, and only then runs the tested scripts. No extra runtime to install and no flags to learn.
+
 ## Install
 
 In Claude Code (the terminal, or the **Code** tab of the Claude Desktop app), logged into the account you already use:
